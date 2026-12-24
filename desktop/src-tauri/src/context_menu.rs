@@ -93,7 +93,7 @@ pub fn set_enabled(enable: bool) -> Result<ContextMenuStatus, String> {
         .create_subkey(r"Software\Classes\*\shell\RustyRAR.Compress")
         .map_err(|e| format!("registry write error: {e}"))?;
     compress_file
-        .set_value("", &"Compress with RustyRAR")
+        .set_value("", &"Compactar com RustyRAR")
         .map_err(|e| e.to_string())?;
     compress_file
         .set_value("Icon", &icon_val)
@@ -109,7 +109,7 @@ pub fn set_enabled(enable: bool) -> Result<ContextMenuStatus, String> {
         .create_subkey(r"Software\Classes\Directory\shell\RustyRAR.Compress")
         .map_err(|e| e.to_string())?;
     compress_dir
-        .set_value("", &"Compress with RustyRAR")
+        .set_value("", &"Compactar com RustyRAR")
         .map_err(|e| e.to_string())?;
     compress_dir
         .set_value("Icon", &icon_val)
@@ -162,17 +162,17 @@ pub fn set_enabled(enable: bool) -> Result<ContextMenuStatus, String> {
         for (key, label, cmd) in [
             (
                 "open",
-                "Open with RustyRAR",
+                "Abrir com RustyRAR",
                 format!("\"{exe_str}\" \"%1\""),
             ),
             (
                 "extract_here",
-                "Extract Here",
+                "Extrair Aqui",
                 format!("\"{exe_str}\" extract --here \"%1\""),
             ),
             (
                 "extract_folder",
-                "Extract to Folder",
+                "Extrair para Pasta",
                 format!("\"{exe_str}\" extract --to-folder \"%1\""),
             ),
         ] {

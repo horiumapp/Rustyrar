@@ -8,8 +8,8 @@ use std::os::windows::process::CommandExt;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-const REPO_API_LATEST: &str = "https://api.github.com/repos/Sujalx77/Rustyrar/releases/latest";
-const ALLOWED_DOWNLOAD_PREFIX: &str = "https://github.com/Sujalx77/Rustyrar/";
+const REPO_API_LATEST: &str = "https://api.github.com/repos/horiumapp/Rustyrar/releases/latest";
+const ALLOWED_DOWNLOAD_PREFIX: &str = "https://github.com/horiumapp/Rustyrar/";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +22,7 @@ pub struct UpdateInfo {
     pub installer_url: Option<String>,
     pub installer_name: Option<String>,
     pub installer_size: Option<u64>,
+    pub sha256_url: Option<String>,
 }
 
 pub fn current_version() -> &'static str {
@@ -76,13 +77,14 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
     let latest_version = tag.trim_start_matches('v').trim_start_matches('V').to_owned();
     let release_url = json["html_url"]
         .as_str()
-        .unwrap_or("https://github.com/Sujalx77/Rustyrar/releases")
+        .unwrap_or("https://github.com/horiumapp/Rustyrar/releases")
         .to_owned();
     let notes = json["body"].as_str().unwrap_or("").trim().to_owned();
 
     let mut installer_url = None;
     let mut installer_name = None;
     let mut installer_size = None;
+    let mut sha256_url = None;
     if let Some(assets) = json["assets"].as_array() {
         for a in assets {
             if let Some(name) = a["name"].as_str() {
@@ -92,7 +94,10 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
                         installer_url = Some(url.to_owned());
                         installer_name = Some(name.to_owned());
                         installer_size = a["size"].as_u64();
-                        break;
+                    }
+                } else if lower == "sha256sums.txt" {
+                    if let Some(url) = a["browser_download_url"].as_str() {
+                        sha256_url = Some(url.to_owned());
                     }
                 }
             }
@@ -111,6 +116,7 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
         installer_url,
         installer_name,
         installer_size,
+        sha256_url,
     })
 }
 
@@ -120,11 +126,12 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
         current_version: current_version().to_owned(),
         latest_version: current_version().to_owned(),
         update_available: false,
-        release_url: "https://github.com/Sujalx77/Rustyrar/releases".to_owned(),
+        release_url: "https://github.com/horiumapp/Rustyrar/releases".to_owned(),
         notes: String::new(),
         installer_url: None,
         installer_name: None,
         installer_size: None,
+        sha256_url: None,
     })
 }
 
@@ -132,9 +139,15 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
 pub fn download_and_launch_installer(
     installer_url: &str,
     installer_name: &str,
+    sha256_url: Option<&str>,
 ) -> Result<(), String> {
     if !installer_url.starts_with(ALLOWED_DOWNLOAD_PREFIX) {
         return Err("refusing to download update from untrusted URL".to_owned());
+    }
+    if let Some(sum_url) = sha256_url {
+        if !sum_url.starts_with(ALLOWED_DOWNLOAD_PREFIX) {
+            return Err("refusing to download checksums from untrusted URL".to_owned());
+        }
     }
     let safe_name = PathBuf::from(installer_name)
         .file_name()
@@ -161,6 +174,30 @@ pub fn download_and_launch_installer(
         return Err(format!("update download failed: {}", stderr.trim()));
     }
 
+    if let Some(sum_url) = sha256_url {
+        let sum_esc = sum_url.replace('\'', "''");
+        let name_esc = safe_name.replace('\'', "''");
+        let verify_script = format!(
+            "$ProgressPreference='SilentlyContinue'; \
+             $sums=(Invoke-WebRequest -Uri '{sum_esc}' -UseBasicParsing -TimeoutSec 30).Content -split \"`n\"; \
+             $expected=$null; \
+             foreach ($line in $sums) {{ if ($line -match '^([0-9a-fA-F]{{64}})\\s+\\*?(.+)$') {{ if ($matches[2].Trim() -ieq '{name_esc}') {{ $expected=$matches[1].ToLower(); break }} }} }}; \
+             if (-not $expected) {{ throw 'SHA256 entry missing for installer' }}; \
+             $actual=(Get-FileHash -LiteralPath '{temp_str}' -Algorithm SHA256).Hash.ToLower(); \
+             if ($actual -ne $expected) {{ Remove-Item -LiteralPath '{temp_str}' -Force -ErrorAction SilentlyContinue; throw \"SHA256 mismatch: expected $expected, got $actual\" }}"
+        );
+        let vr = Command::new("powershell.exe")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &verify_script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("failed to verify update checksum: {e}"))?;
+        if !vr.status.success() {
+            let _ = std::fs::remove_file(&temp_path);
+            let stderr = String::from_utf8_lossy(&vr.stderr);
+            return Err(format!("checksum verification failed: {}", stderr.trim()));
+        }
+    }
+
     let relaunch_exe = std::env::current_exe()
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
@@ -184,7 +221,11 @@ pub fn download_and_launch_installer(
 }
 
 #[cfg(not(windows))]
-pub fn download_and_launch_installer(_url: &str, _name: &str) -> Result<(), String> {
+pub fn download_and_launch_installer(
+    _url: &str,
+    _name: &str,
+    _sha256_url: Option<&str>,
+) -> Result<(), String> {
     Err("one-click update is currently supported on Windows only".to_owned())
 }
 

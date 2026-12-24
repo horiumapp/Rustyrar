@@ -95,6 +95,7 @@ impl From<RustyRarError> for CommandError {
             RustyRarError::PasswordRequired => "password_required",
             RustyRarError::InvalidPassword => "invalid_password",
             RustyRarError::UnsafePath { .. } => "zip_slip_blocked",
+            RustyRarError::ZipBomb { .. } => "zip_bomb_blocked",
             RustyRarError::Cancelled => "cancelled",
             RustyRarError::AlreadyExists(_) => "already_exists",
             _ => "operation_failed",
@@ -367,6 +368,7 @@ async fn prepare_drag_out_cmd(
             password,
             selected_entries: entries.clone(),
             overwrite: true,
+            overwrite_policy: None,
         };
         let tracker = ProgressTracker::noop("drag-extract");
         let cancel = CancelToken::new();
@@ -398,6 +400,47 @@ async fn prepare_drag_out_cmd(
     })?
 }
 
+#[cfg(windows)]
+fn get_volume_label(root: &str) -> Option<String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetVolumeInformationW(
+            lpRootPathName: *const u16,
+            lpVolumeNameBuffer: *mut u16,
+            nVolumeNameSize: u32,
+            lpVolumeSerialNumber: *mut u32,
+            lpMaximumComponentLength: *mut u32,
+            lpFileSystemFlags: *mut u32,
+            lpFileSystemNameBuffer: *mut u16,
+            nFileSystemNameSize: u32,
+        ) -> i32;
+    }
+
+    let wide_root: Vec<u16> = OsStr::new(root).encode_wide().chain(Some(0)).collect();
+    let mut buf = [0u16; 260];
+    let ok = unsafe {
+        GetVolumeInformationW(
+            wide_root.as_ptr(),
+            buf.as_mut_ptr(),
+            buf.len() as u32,
+            core::ptr::null_mut(),
+            core::ptr::null_mut(),
+            core::ptr::null_mut(),
+            core::ptr::null_mut(),
+            0,
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    let label = String::from_utf16_lossy(&buf[..len]).trim().to_owned();
+    if label.is_empty() { None } else { Some(label) }
+}
+
 fn enumerate_drives() -> Vec<DiskItem> {
     let mut items = Vec::new();
     #[cfg(windows)]
@@ -405,9 +448,13 @@ fn enumerate_drives() -> Vec<DiskItem> {
         for letter in 'A'..='Z' {
             let root = format!("{letter}:\\");
             if Path::new(&root).exists() {
+                let name = match get_volume_label(&root) {
+                    Some(lbl) => format!("{lbl} ({letter}:)"),
+                    None => format!("({letter}:)"),
+                };
                 items.push(DiskItem {
                     path: root,
-                    name: format!("({letter}:)"),
+                    name,
                     is_dir: true,
                     size: 0,
                     is_archive: false,
@@ -548,9 +595,14 @@ async fn install_update_cmd(
     app: AppHandle,
     installer_url: String,
     installer_name: String,
+    sha256_url: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        updater::download_and_launch_installer(&installer_url, &installer_name)
+        updater::download_and_launch_installer(
+            &installer_url,
+            &installer_name,
+            sha256_url.as_deref(),
+        )
     })
     .await
     .map_err(|e| e.to_string())??;
