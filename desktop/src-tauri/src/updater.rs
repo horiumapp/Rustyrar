@@ -161,6 +161,25 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
     })
 }
 
+fn parse_sha256_for_file(contents: &str, filename: &str) -> Option<String> {
+    for line in contents.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.splitn(2, char::is_whitespace);
+        let hash = parts.next()?.trim();
+        let name = parts.next()?.trim().trim_start_matches('*').trim();
+        if hash.len() == 64
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+            && name.eq_ignore_ascii_case(filename)
+        {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
 #[cfg(windows)]
 pub fn download_and_launch_installer(
     installer_url: &str,
@@ -199,25 +218,6 @@ pub fn download_and_launch_installer(
         let stderr = String::from_utf8_lossy(&dl.stderr);
         return Err(format!("update download failed: {}", stderr.trim()));
     }
-
-fn parse_sha256_for_file(contents: &str, filename: &str) -> Option<String> {
-    for line in contents.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let mut parts = trimmed.splitn(2, char::is_whitespace);
-        let hash = parts.next()?.trim();
-        let name = parts.next()?.trim().trim_start_matches('*').trim();
-        if hash.len() == 64
-            && hash.bytes().all(|b| b.is_ascii_hexdigit())
-            && name.eq_ignore_ascii_case(filename)
-        {
-            return Some(hash.to_ascii_lowercase());
-        }
-    }
-    None
-}
 
     if let Some(sum_url) = sha256_url {
         let sums_temp = std::env::temp_dir().join("rustyrar-SHA256SUMS.txt");
