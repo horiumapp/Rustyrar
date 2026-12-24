@@ -200,27 +200,93 @@ pub fn download_and_launch_installer(
         return Err(format!("update download failed: {}", stderr.trim()));
     }
 
+fn parse_sha256_for_file(contents: &str, filename: &str) -> Option<String> {
+    for line in contents.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.splitn(2, char::is_whitespace);
+        let hash = parts.next()?.trim();
+        let name = parts.next()?.trim().trim_start_matches('*').trim();
+        if hash.len() == 64
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+            && name.eq_ignore_ascii_case(filename)
+        {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
     if let Some(sum_url) = sha256_url {
+        let sums_temp = std::env::temp_dir().join("rustyrar-SHA256SUMS.txt");
+        let sums_temp_str = sums_temp.to_string_lossy().replace('\'', "''");
         let sum_esc = sum_url.replace('\'', "''");
-        let name_esc = safe_name.replace('\'', "''");
-        let verify_script = format!(
-            "$ProgressPreference='SilentlyContinue'; \
-             $sums=(Invoke-WebRequest -Uri '{sum_esc}' -UseBasicParsing -TimeoutSec 30).Content -split \"`n\"; \
-             $expected=$null; \
-             foreach ($line in $sums) {{ if ($line -match '^([0-9a-fA-F]{{64}})\\s+\\*?(.+)$') {{ if ($matches[2].Trim() -ieq '{name_esc}') {{ $expected=$matches[1].ToLower(); break }} }} }}; \
-             if (-not $expected) {{ throw 'SHA256 entry missing for installer' }}; \
-             $actual=(Get-FileHash -LiteralPath '{temp_str}' -Algorithm SHA256).Hash.ToLower(); \
-             if ($actual -ne $expected) {{ Remove-Item -LiteralPath '{temp_str}' -Force -ErrorAction SilentlyContinue; throw \"SHA256 mismatch: expected $expected, got $actual\" }}"
-        );
-        let vr = Command::new("powershell.exe")
-            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &verify_script])
+
+        let dl_sums = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &format!(
+                    "$ProgressPreference='SilentlyContinue'; \
+                     Invoke-WebRequest -Uri '{sum_esc}' -OutFile '{sums_temp_str}' -UseBasicParsing -TimeoutSec 30"
+                ),
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
-            .map_err(|e| format!("failed to verify update checksum: {e}"))?;
-        if !vr.status.success() {
+            .map_err(|e| format!("failed to download checksums: {e}"))?;
+
+        if !dl_sums.status.success() || !sums_temp.exists() {
             let _ = std::fs::remove_file(&temp_path);
-            let stderr = String::from_utf8_lossy(&vr.stderr);
-            return Err(format!("checksum verification failed: {}", stderr.trim()));
+            let _ = std::fs::remove_file(&sums_temp);
+            let stderr = String::from_utf8_lossy(&dl_sums.stderr);
+            return Err(format!("checksum download failed: {}", stderr.trim()));
+        }
+
+        let sums_text = std::fs::read_to_string(&sums_temp).map_err(|e| {
+            let _ = std::fs::remove_file(&temp_path);
+            let _ = std::fs::remove_file(&sums_temp);
+            format!("failed to read checksums: {e}")
+        })?;
+        let _ = std::fs::remove_file(&sums_temp);
+
+        let expected = parse_sha256_for_file(&sums_text, &safe_name).ok_or_else(|| {
+            let _ = std::fs::remove_file(&temp_path);
+            format!("SHA256 entry missing for installer '{safe_name}'")
+        })?;
+
+        let hash_out = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &format!(
+                    "[Console]::Out.Write((Get-FileHash -LiteralPath '{temp_str}' -Algorithm SHA256).Hash.ToLower())"
+                ),
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&temp_path);
+                format!("failed to compute installer SHA256: {e}")
+            })?;
+
+        if !hash_out.status.success() {
+            let _ = std::fs::remove_file(&temp_path);
+            let stderr = String::from_utf8_lossy(&hash_out.stderr);
+            return Err(format!("checksum computation failed: {}", stderr.trim()));
+        }
+
+        let actual = String::from_utf8_lossy(&hash_out.stdout).trim().to_ascii_lowercase();
+        if actual != expected {
+            let _ = std::fs::remove_file(&temp_path);
+            return Err(format!(
+                "checksum verification failed: expected {expected}, got {actual}"
+            ));
         }
     }
 
@@ -265,5 +331,19 @@ mod tests {
         assert!(is_newer("v1.0.0", "0.9.9"));
         assert!(!is_newer("0.2.0", "0.2.0"));
         assert!(!is_newer("0.1.9", "0.2.0"));
+    }
+
+    #[test]
+    fn parse_sha256_for_file_works() {
+        let sample = "4c8bb1e4f026f53703ca9d6605d441962585153412a7431c4838c24f6440bc93  RustyRAR-v0.4.0-windows-x64-setup.exe\r\na15e26d6f5a28426f55680bf00318cde50d783123ffee395614f33584b9ccb2e *rustyrar-desktop.exe\n";
+        assert_eq!(
+            parse_sha256_for_file(sample, "RustyRAR-v0.4.0-windows-x64-setup.exe").as_deref(),
+            Some("4c8bb1e4f026f53703ca9d6605d441962585153412a7431c4838c24f6440bc93")
+        );
+        assert_eq!(
+            parse_sha256_for_file(sample, "rustyrar-desktop.exe").as_deref(),
+            Some("a15e26d6f5a28426f55680bf00318cde50d783123ffee395614f33584b9ccb2e")
+        );
+        assert_eq!(parse_sha256_for_file(sample, "missing.exe"), None);
     }
 }
