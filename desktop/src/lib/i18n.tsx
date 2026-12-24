@@ -198,6 +198,10 @@ const en = {
   passwordIfEncrypted: "Password (if encrypted)",
   leaveBlankPlaceholder: "Leave blank if unencrypted",
   overwriteExisting: "Overwrite existing files",
+  overwritePolicyLabel: "If destination file exists",
+  policyOverwrite: "Overwrite existing",
+  policySkip: "Skip existing",
+  policyRename: "Auto-rename new file",
   extractFiles: "Extract files",
 
   // Dialogs - Password
@@ -498,6 +502,10 @@ const ptBR: Translations = {
   passwordIfEncrypted: "Senha (se criptografado)",
   leaveBlankPlaceholder: "Deixe em branco se não tiver senha",
   overwriteExisting: "Sobrescrever arquivos existentes",
+  overwritePolicyLabel: "Se o arquivo já existir",
+  policyOverwrite: "Sobrescrever todos",
+  policySkip: "Pular existentes",
+  policyRename: "Renomear automaticamente",
   extractFiles: "Extrair arquivos",
 
   // Dialogs - Password

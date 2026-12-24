@@ -128,8 +128,16 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
   return invoke<UpdateInfo>("check_for_update_cmd");
 }
 
-export async function installUpdate(installerUrl: string, installerName: string): Promise<void> {
-  return invoke<void>("install_update_cmd", { installerUrl, installerName });
+export async function installUpdate(
+  installerUrl: string,
+  installerName: string,
+  sha256Url?: string | null,
+): Promise<void> {
+  return invoke<void>("install_update_cmd", {
+    installerUrl,
+    installerName,
+    sha256Url: sha256Url ?? null,
+  });
 }
 
 export async function setWindowMode(compact: boolean): Promise<void> {

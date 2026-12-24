@@ -45,12 +45,15 @@ export type ExtractTarget =
   | { mode: "to_folder" }
   | { mode: "custom"; path: string };
 
+export type OverwritePolicy = "overwrite" | "skip" | "rename";
+
 export interface ExtractOptions {
   archivePath: string;
   target: ExtractTarget;
   password: string | null;
   selectedEntries: string[];
   overwrite: boolean;
+  overwritePolicy?: OverwritePolicy;
 }
 
 export interface CreateOptions {
@@ -165,4 +168,5 @@ export interface UpdateInfo {
   installerUrl: string | null;
   installerName: string | null;
   installerSize: number | null;
+  sha256Url: string | null;
 }
