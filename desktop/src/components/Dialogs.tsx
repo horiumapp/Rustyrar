@@ -37,6 +37,7 @@ import type {
   ContextMenuStatus,
   DensityMode,
   ExtractTarget,
+  OverwritePolicy,
   ThemeMode,
   UpdateInfo,
 } from "@/types/archive";
@@ -336,7 +337,7 @@ interface ExtractDialogProps {
   archivePath: string;
   selectedCount: number;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (target: ExtractTarget, overwrite: boolean, password: string | null) => void;
+  onConfirm: (target: ExtractTarget, overwritePolicy: OverwritePolicy, password: string | null) => void;
 }
 
 export function ExtractDialog({
@@ -349,7 +350,7 @@ export function ExtractDialog({
   const { t } = useI18n();
   const [mode, setMode] = useState<"to_folder" | "here" | "custom">("custom");
   const [customDir, setCustomDir] = useState<string>(dirname(archivePath));
-  const [overwrite, setOverwrite] = useState(true);
+  const [overwritePolicy, setOverwritePolicy] = useState<OverwritePolicy>("overwrite");
   const [password, setPassword] = useState("");
 
   useEffect(() => {
@@ -372,7 +373,7 @@ export function ExtractDialog({
         : mode === "to_folder"
           ? { mode: "to_folder" }
           : { mode: "custom", path: customDir };
-    onConfirm(target, overwrite, password || null);
+    onConfirm(target, overwritePolicy, password || null);
     onOpenChange(false);
   };
 
@@ -433,9 +434,23 @@ export function ExtractDialog({
               />
             </Field>
 
-            <Field orientation="horizontal">
-              <FieldLabel>{t.overwriteExisting}</FieldLabel>
-              <Switch checked={overwrite} onCheckedChange={setOverwrite} />
+            <Field>
+              <FieldLabel htmlFor="extract-overwrite-policy">{t.overwritePolicyLabel}</FieldLabel>
+              <Select
+                value={overwritePolicy}
+                onValueChange={(v) => setOverwritePolicy(v as OverwritePolicy)}
+              >
+                <SelectTrigger id="extract-overwrite-policy" aria-label={t.overwritePolicyLabel}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="overwrite">{t.policyOverwrite}</SelectItem>
+                    <SelectItem value="skip">{t.policySkip}</SelectItem>
+                    <SelectItem value="rename">{t.policyRename}</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </Field>
           </FieldGroup>
 
