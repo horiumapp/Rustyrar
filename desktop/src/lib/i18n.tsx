@@ -233,7 +233,7 @@ const en = {
   updating: "Updating…",
   updateNow: "Update now",
   aboutTitle: "About RustyRAR",
-  aboutSubtitle: (ver: string) => `Version ${ver}, by Sujalx7`,
+  aboutSubtitle: (ver: string) => `Version ${ver}, by Horium App`,
   done: "Done",
 
   // App.tsx
@@ -531,7 +531,7 @@ const ptBR: Translations = {
   updating: "Atualizando…",
   updateNow: "Atualizar agora",
   aboutTitle: "Sobre o RustyRAR",
-  aboutSubtitle: (ver: string) => `Versão ${ver}, por Sujalx7`,
+  aboutSubtitle: (ver: string) => `Versão ${ver}, por Horium App`,
   done: "Concluído",
 
   // App.tsx

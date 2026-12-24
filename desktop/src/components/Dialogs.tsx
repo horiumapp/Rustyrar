@@ -722,12 +722,12 @@ export function SettingsDialog({
               </span>
             </div>
             <a
-              href="https://github.com/Sujalx77"
+              href="https://github.com/horiumapp/Rustyrar"
               target="_blank"
               rel="noreferrer"
               className="font-medium text-[var(--rr-signal)] hover:underline"
             >
-              github.com/Sujalx77
+              github.com/horiumapp/Rustyrar
             </a>
           </div>
         </FieldGroup>

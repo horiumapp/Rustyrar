@@ -2,11 +2,11 @@
   "name": "rustyrar-desktop",
   "private": true,
   "version": "0.3.7",
-  "author": "Sujalx7",
-  "homepage": "https://github.com/Sujalx77",
+  "author": "Horium App",
+  "homepage": "https://github.com/horiumapp/Rustyrar",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Sujalx77"
+    "url": "https://github.com/horiumapp/Rustyrar"
   },
   "type": "module",
   "scripts": {

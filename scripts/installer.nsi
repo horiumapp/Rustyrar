@@ -22,8 +22,8 @@ Unicode True
 !endif
 
 !define APP_NAME "RustyRAR"
-!define APP_PUBLISHER "Sujalx7"
-!define APP_URL "https://github.com/Sujalx77/Rustyrar"
+!define APP_PUBLISHER "Horium App"
+!define APP_URL "https://github.com/horiumapp/Rustyrar"
 !define APP_EXE "rustyrar-desktop.exe"
 !define UNINSTALL_REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\RustyRAR"
 
