@@ -38,7 +38,7 @@ SetCompressor /SOLID lzma
 !define MUI_UNICON "..\desktop\src-tauri\icons\icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Launch ${APP_NAME}"
+!define MUI_FINISHPAGE_RUN_TEXT "Iniciar o ${APP_NAME}"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -49,9 +49,9 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
-!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "PortugueseBR"
 
-Section "!${APP_NAME} (Core Application)" SecCore
+Section "!${APP_NAME} (Principal)" SecCore
   SectionIn RO
 
   ; Ensure any previous running instance is closed cleanly before overwriting binaries
@@ -73,7 +73,7 @@ Section "!${APP_NAME} (Core Application)" SecCore
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
   CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
-  CreateShortCut "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\Desinstalar ${APP_NAME}.lnk" "$INSTDIR\Uninstall.exe"
 
   ; Notify Windows Shell so taskbar, Start Menu, and Desktop icons refresh immediately
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
@@ -96,17 +96,17 @@ Section "!${APP_NAME} (Core Application)" SecCore
   WriteRegDWORD HKCU "${UNINSTALL_REG}" "EstimatedSize" "$0"
 SectionEnd
 
-Section "Desktop Shortcut" SecDesktop
+Section "Atalho na Área de Trabalho" SecDesktop
   CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
 SectionEnd
 
-Section "Windows Explorer Context Menu" SecContext
+Section "Menu de Contexto do Explorer" SecContext
   nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\scripts\install-context-menu.ps1" -ExecutablePath "$INSTDIR\${APP_EXE}"'
 SectionEnd
 
-LangString DESC_SecCore ${LANG_ENGLISH} "Installs RustyRAR Desktop and CLI to your user Programs folder and adds RustyRAR to the Start Menu."
-LangString DESC_SecDesktop ${LANG_ENGLISH} "Creates a Desktop shortcut for quick access."
-  LangString DESC_SecContext ${LANG_ENGLISH} "Adds a 'RustyRAR' submenu to Windows Explorer right-click menus."
+LangString DESC_SecCore ${LANG_PORTUGUESEBR} "Instala o RustyRAR Desktop e CLI na pasta de programas do usuário e adiciona atalhos ao Menu Iniciar."
+LangString DESC_SecDesktop ${LANG_PORTUGUESEBR} "Cria um atalho na Área de Trabalho para acesso rápido."
+LangString DESC_SecContext ${LANG_PORTUGUESEBR} "Adiciona o submenu 'RustyRAR' ao menu de clique direito do Windows Explorer."
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} $(DESC_SecCore)
@@ -120,6 +120,7 @@ Section "Uninstall"
 
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${APP_NAME}\Desinstalar ${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"
   RMDir "$SMPROGRAMS\${APP_NAME}"
 
