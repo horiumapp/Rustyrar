@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TooltipProvider } from "@/components/ui/primitives";
 import { TitleBar } from "@/components/TitleBar";
+import { MenuBar, type FavoriteItem } from "@/components/MenuBar";
 import { Sidebar, type EntryFilterKind } from "@/components/Sidebar";
 import { Toolbar } from "@/components/Toolbar";
 import {
@@ -12,6 +13,7 @@ import {
 import { PreviewPane } from "@/components/PreviewPane";
 import { OperationCenter, type ActiveJobMeta } from "@/components/OperationCenter";
 import {
+  ArchiveInfoDialog,
   CreateArchiveDialog,
   ExtractDialog,
   PasswordDialog,
@@ -29,6 +31,7 @@ import {
   isArchiveFile,
   listArchive,
   listDiskDirectory,
+  listDrives,
   nativeStartDragOut,
   onJobFinished,
   onJobProgress,
@@ -69,6 +72,7 @@ interface HistoryFrame {
 }
 
 const RECENT_STORAGE_KEY = "rustyrar.recentArchives";
+const FAVORITES_STORAGE_KEY = "rustyrar.favorites";
 const THEME_STORAGE_KEY = "rustyrar.theme";
 const DENSITY_STORAGE_KEY = "rustyrar.density";
 
@@ -87,6 +91,15 @@ export function App() {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [quickPlaces, setQuickPlaces] = useState<QuickPlace[]>([]);
+  const [drives, setDrives] = useState<DiskItem[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as FavoriteItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [recentArchives, setRecentArchives] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem(RECENT_STORAGE_KEY);
@@ -145,6 +158,7 @@ export function App() {
     action: "open" | "extract_here" | "extract_folder" | "test";
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [contextMenuStatus, setContextMenuStatus] = useState<ContextMenuStatus>({
     supported: false,
     enabled: false,
@@ -315,8 +329,9 @@ export function App() {
       startupStartedRef.current = true;
 
       try {
-        const [places, startup, startupAction, ctx, ver] = await Promise.all([
+        const [places, driveList, startup, startupAction, ctx, ver] = await Promise.all([
           getQuickPlaces(),
+          listDrives(),
           getStartupArchive(),
           getStartupAction(),
           getContextMenuStatus(),
@@ -324,6 +339,7 @@ export function App() {
         ]);
         if (disposed) return;
         setQuickPlaces(places);
+        setDrives(driveList);
         setContextMenuStatus(ctx);
         setAppVersion(ver);
 
@@ -579,9 +595,14 @@ export function App() {
       parts.pop();
       navigateArchiveSubPath(parts.join("/"));
     } else if (diskPath) {
+      if (diskPath === "__COMPUTER__") return;
+      if (/^[A-Za-z]:\\?$/.test(diskPath)) {
+        void openDiskFolder("__COMPUTER__");
+        return;
+      }
       const parent = dirname(diskPath);
       if (parent && parent !== diskPath) {
-        openDiskFolder(parent);
+        void openDiskFolder(parent);
       }
     }
   };
@@ -666,9 +687,43 @@ export function App() {
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") {
         ev.preventDefault();
         searchInputRef.current?.focus();
+      } else if (ev.key === "F3") {
+        ev.preventDefault();
+        searchInputRef.current?.focus();
       } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "o") {
         ev.preventDefault();
         pickArchiveToOpen().then((p) => { if (p) void openArchive(p); });
+      } else if ((ev.ctrlKey || ev.metaKey) && ev.key === ",") {
+        ev.preventDefault();
+        setSettingsOpen(true);
+      } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "p" && listing) {
+        ev.preventDefault();
+        setPendingPasswordTarget({ path: listing.archivePath, action: "open" });
+        setPasswordPromptErr(null);
+        setPasswordPromptOpen(true);
+      } else if (ev.altKey && ev.key.toLowerCase() === "a" && !inInput) {
+        ev.preventDefault();
+        if (diskPath && selectedPaths.size > 0) {
+          setCreateInputs(Array.from(selectedPaths));
+        } else {
+          setCreateInputs([]);
+        }
+        setCreateOpen(true);
+      } else if (ev.altKey && ev.key.toLowerCase() === "e" && listing && !inInput) {
+        ev.preventDefault();
+        setExtractOpen(true);
+      } else if (ev.altKey && ev.key.toLowerCase() === "w" && listing && !inInput) {
+        ev.preventDefault();
+        void runExtract({ mode: "here" });
+      } else if (ev.altKey && ev.key.toLowerCase() === "t" && listing && !inInput) {
+        ev.preventDefault();
+        void runTest();
+      } else if (ev.altKey && ev.key.toLowerCase() === "v" && listing && !inInput) {
+        ev.preventDefault();
+        setPreviewOpen((v) => !v);
+      } else if (ev.altKey && ev.key.toLowerCase() === "i" && (listing || diskPath) && !inInput) {
+        ev.preventDefault();
+        setInfoOpen(true);
       } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "a" && !inInput) {
         ev.preventDefault();
         const allPaths = listing
@@ -761,7 +816,80 @@ export function App() {
       .reduce((acc, d) => acc + d.size, 0);
   }, [listing, visibleArchiveRows, visibleDiskItems, selectedPaths]);
 
-  const canUp = listing ? archiveSubPath.length > 0 : Boolean(diskPath && dirname(diskPath) !== diskPath);
+  const canUp = listing
+    ? archiveSubPath.length > 0
+    : Boolean(diskPath && diskPath !== "__COMPUTER__");
+
+  const saveFavorites = (next: FavoriteItem[]) => {
+    setFavorites(next);
+    try {
+      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleAddToFavorites = () => {
+    if (listing) {
+      const item: FavoriteItem = {
+        path: listing.archivePath,
+        name: basename(listing.archivePath),
+        kind: "archive",
+      };
+      if (!favorites.some((f) => f.path === item.path)) {
+        saveFavorites([item, ...favorites]);
+      }
+    } else if (diskPath && diskPath !== "__COMPUTER__") {
+      const item: FavoriteItem = {
+        path: diskPath,
+        name: basename(diskPath) || diskPath,
+        kind: "disk",
+      };
+      if (!favorites.some((f) => f.path === item.path)) {
+        saveFavorites([item, ...favorites]);
+      }
+    }
+  };
+
+  const handleSelectAll = () => {
+    const allPaths = listing
+      ? visibleArchiveRows.map((r) => r.entry.path)
+      : visibleDiskItems.map((d) => d.path);
+    setSelectedPaths(new Set(allPaths));
+  };
+
+  const handleInvertSelection = () => {
+    const allPaths = listing
+      ? visibleArchiveRows.map((r) => r.entry.path)
+      : visibleDiskItems.map((d) => d.path);
+    setSelectedPaths((prev) => {
+      const next = new Set<string>();
+      for (const p of allPaths) {
+        if (!prev.has(p)) next.add(p);
+      }
+      return next;
+    });
+  };
+
+  const handleOpenCreate = () => {
+    if (diskPath && selectedPaths.size > 0) {
+      setCreateInputs(Array.from(selectedPaths));
+    } else {
+      setCreateInputs([]);
+    }
+    setCreateOpen(true);
+  };
+
+  const handleTogglePreview = () => {
+    if (previewOpen) {
+      setPreviewOpen(false);
+    } else {
+      setPreviewOpen(true);
+      const firstSel = Array.from(selectedPaths)[0];
+      const found = visibleArchiveRows.find((r) => r.entry.path === firstSel);
+      if (found) loadPreview(found.entry);
+    }
+  };
 
   if (standaloneMode) {
     return (
@@ -834,6 +962,69 @@ export function App() {
           updateAvailableVersion={updateInfo?.updateAvailable ? updateInfo.latestVersion : null}
         />
 
+        <MenuBar
+          hasArchive={Boolean(listing)}
+          hasLocation={Boolean(listing || diskPath)}
+          canCopySelected={selectedPaths.size > 0}
+          drives={drives}
+          recentArchives={recentArchives}
+          favorites={favorites}
+          theme={theme}
+          density={density}
+          onOpenArchiveDialog={() => pickArchiveToOpen().then((p) => { if (p) void openArchive(p); })}
+          onOpenCreateDialog={handleOpenCreate}
+          onSelectDrive={(p) => void openDiskFolder(p)}
+          onSetPassword={() => {
+            if (!listing) return;
+            setPendingPasswordTarget({ path: listing.archivePath, action: "open" });
+            setPasswordPromptErr(null);
+            setPasswordPromptOpen(true);
+          }}
+          onCopySelectedPaths={() => {
+            const paths = Array.from(selectedPaths).join("\n");
+            if (paths) void navigator.clipboard?.writeText(paths);
+          }}
+          onSelectAll={handleSelectAll}
+          onInvertSelection={handleInvertSelection}
+          onExit={() => void windowControls.close()}
+          onExtractCustom={() => setExtractOpen(true)}
+          onExtractHere={() => void runExtract({ mode: "here" })}
+          onTestArchive={() => void runTest()}
+          onTogglePreview={handleTogglePreview}
+          onFocusSearch={() => searchInputRef.current?.focus()}
+          onShowInfo={() => setInfoOpen(true)}
+          onOpenCurrentInExplorer={() => {
+            const target = listing ? dirname(listing.archivePath) : diskPath;
+            if (target && target !== "__COMPUTER__") {
+              void openFolderInExplorer(target);
+            }
+          }}
+          onOpenRecentArchive={(p) => void openArchive(p)}
+          onClearHistory={() => {
+            setRecentArchives([]);
+            localStorage.removeItem(RECENT_STORAGE_KEY);
+          }}
+          onAddToFavorites={handleAddToFavorites}
+          onOpenFavorite={(fav) => {
+            if (fav.kind === "archive") void openArchive(fav.path);
+            else void openDiskFolder(fav.path);
+          }}
+          onRemoveFavorite={(path) => saveFavorites(favorites.filter((f) => f.path !== path))}
+          onClearFavorites={() => saveFavorites([])}
+          onThemeChange={setTheme}
+          onDensityChange={setDensity}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onCheckUpdates={() => {
+            setSettingsOpen(true);
+            setCheckingUpdate(true);
+            setUpdateError(null);
+            void checkForUpdate()
+              .then((info) => setUpdateInfo(info))
+              .catch((err) => setUpdateError(String((err as { message?: string })?.message ?? err)))
+              .finally(() => setCheckingUpdate(false));
+          }}
+        />
+
         <div className="flex min-h-0 flex-1">
           <Sidebar
             collapsed={sidebarCollapsed}
@@ -863,31 +1054,19 @@ export function App() {
               diskPath={diskPath}
               selectedCount={selectedPaths.size}
               previewOpen={previewOpen}
+              canUp={canUp}
+              onUp={goUp}
               onNavigateArchiveSubPath={navigateArchiveSubPath}
               onNavigateDiskPath={(p) => openDiskFolder(p)}
               onOpenArchiveDialog={() => pickArchiveToOpen().then((p) => { if (p) void openArchive(p); })}
-              onOpenCreateDialog={() => {
-                if (diskPath && selectedPaths.size > 0) {
-                  setCreateInputs(Array.from(selectedPaths));
-                } else {
-                  setCreateInputs([]);
-                }
-                setCreateOpen(true);
-              }}
+              onOpenCreateDialog={handleOpenCreate}
               onExtractHere={() => runExtract({ mode: "here" })}
               onExtractToFolder={() => runExtract({ mode: "to_folder" })}
               onExtractCustom={() => setExtractOpen(true)}
               onTestArchive={runTest}
-              onTogglePreview={() => {
-                if (previewOpen) {
-                  setPreviewOpen(false);
-                } else {
-                  setPreviewOpen(true);
-                  const firstSel = Array.from(selectedPaths)[0];
-                  const found = visibleArchiveRows.find((r) => r.entry.path === firstSel);
-                  if (found) loadPreview(found.entry);
-                }
-              }}
+              onTogglePreview={handleTogglePreview}
+              onFocusSearch={() => searchInputRef.current?.focus()}
+              onShowInfo={() => setInfoOpen(true)}
               onEnterPassword={() => {
                 if (!listing) return;
                 setPendingPasswordTarget({ path: listing.archivePath, action: "open" });
@@ -1090,6 +1269,14 @@ export function App() {
               void runExtract({ mode: "here" }, true, pw, undefined, targetArchive);
             }
           }}
+        />
+
+        <ArchiveInfoDialog
+          open={infoOpen}
+          onOpenChange={setInfoOpen}
+          listing={listing}
+          diskPath={diskPath}
+          diskItemCount={visibleDiskItems.length}
         />
 
         <SettingsDialog
