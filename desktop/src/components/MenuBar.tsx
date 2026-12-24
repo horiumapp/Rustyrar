@@ -27,6 +27,8 @@ interface MenuBarProps {
   favorites: FavoriteItem[];
   theme: ThemeMode;
   density: DensityMode;
+  sidebarVisible: boolean;
+  onToggleSidebar: () => void;
   onOpenArchiveDialog: () => void;
   onOpenCreateDialog: () => void;
   onSelectDrive: (path: string) => void;
@@ -72,6 +74,8 @@ export function MenuBar({
   favorites,
   theme,
   density,
+  sidebarVisible,
+  onToggleSidebar,
   onOpenArchiveDialog,
   onOpenCreateDialog,
   onSelectDrive,
@@ -307,6 +311,13 @@ export function MenuBar({
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="start" sideOffset={2} className={CONTENT_CLS}>
             <MenuItem label={t.settings} shortcut="Ctrl+," onSelect={onOpenSettings} />
+            <DropdownMenu.Item onSelect={onToggleSidebar} className={ITEM_CLS}>
+              <span>{t.showSidebar}</span>
+              <span className="ml-4 flex items-center gap-2">
+                {sidebarVisible ? <Check className="size-3.5 text-[var(--rr-signal)]" /> : null}
+                <span className="font-mono text-[11px] text-[var(--rr-text-subtle)]">Ctrl+B</span>
+              </span>
+            </DropdownMenu.Item>
             <MenuSep />
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger className={SUB_TRIGGER_CLS}>

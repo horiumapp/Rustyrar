@@ -73,6 +73,7 @@ interface HistoryFrame {
 
 const RECENT_STORAGE_KEY = "rustyrar.recentArchives";
 const FAVORITES_STORAGE_KEY = "rustyrar.favorites";
+const SIDEBAR_STORAGE_KEY = "rustyrar.sidebarVisible";
 const THEME_STORAGE_KEY = "rustyrar.theme";
 const DENSITY_STORAGE_KEY = "rustyrar.density";
 
@@ -89,6 +90,13 @@ export function App() {
     return "standard";
   });
 
+  const [sidebarVisible, setSidebarVisible] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [quickPlaces, setQuickPlaces] = useState<QuickPlace[]>([]);
   const [drives, setDrives] = useState<DiskItem[]>([]);
@@ -183,6 +191,14 @@ export function App() {
     document.documentElement.setAttribute("data-density", density);
     localStorage.setItem(DENSITY_STORAGE_KEY, density);
   }, [density]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarVisible));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [sidebarVisible]);
 
   const recordRecentArchive = useCallback((path: string) => {
     setRecentArchives((prev) => {
@@ -693,6 +709,9 @@ export function App() {
       } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "o") {
         ev.preventDefault();
         pickArchiveToOpen().then((p) => { if (p) void openArchive(p); });
+      } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "b") {
+        ev.preventDefault();
+        setSidebarVisible((v) => !v);
       } else if ((ev.ctrlKey || ev.metaKey) && ev.key === ",") {
         ev.preventDefault();
         setSettingsOpen(true);
@@ -960,6 +979,8 @@ export function App() {
           onCycleTheme={cycleTheme}
           onOpenSettings={() => setSettingsOpen(true)}
           updateAvailableVersion={updateInfo?.updateAvailable ? updateInfo.latestVersion : null}
+          sidebarVisible={sidebarVisible}
+          onToggleSidebar={() => setSidebarVisible((v) => !v)}
         />
 
         <MenuBar
@@ -971,6 +992,8 @@ export function App() {
           favorites={favorites}
           theme={theme}
           density={density}
+          sidebarVisible={sidebarVisible}
+          onToggleSidebar={() => setSidebarVisible((v) => !v)}
           onOpenArchiveDialog={() => pickArchiveToOpen().then((p) => { if (p) void openArchive(p); })}
           onOpenCreateDialog={handleOpenCreate}
           onSelectDrive={(p) => void openDiskFolder(p)}
@@ -1026,24 +1049,27 @@ export function App() {
         />
 
         <div className="flex min-h-0 flex-1">
-          <Sidebar
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-            quickPlaces={quickPlaces}
-            activeDiskPath={diskPath}
-            activeArchivePath={listing?.archivePath ?? null}
-            recentArchives={recentArchives}
-            onOpenDiskPlace={(p) => openDiskFolder(p)}
-            onOpenArchive={(p) => openArchive(p)}
-            entryFilter={entryFilter}
-            onChangeFilter={setEntryFilter}
-            hasOpenArchive={Boolean(listing)}
-          />
+          {sidebarVisible ? (
+            <Sidebar
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+              quickPlaces={quickPlaces}
+              activeDiskPath={diskPath}
+              activeArchivePath={listing?.archivePath ?? null}
+              recentArchives={recentArchives}
+              onOpenDiskPlace={(p) => openDiskFolder(p)}
+              onOpenArchive={(p) => openArchive(p)}
+              entryFilter={entryFilter}
+              onChangeFilter={setEntryFilter}
+              hasOpenArchive={Boolean(listing)}
+            />
+          ) : null}
 
           {/* Arke Raised Paper Sheet */}
           <main
             className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[var(--rr-r-paper)] bg-[var(--rr-paper)] shadow-[var(--rr-elev-paper)]"
             style={{
+              marginLeft: sidebarVisible ? undefined : "var(--rr-paper-gap)",
               marginRight: "var(--rr-paper-gap)",
               marginBottom: "var(--rr-paper-gap)",
             }}

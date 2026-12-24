@@ -10,6 +10,7 @@ import {
   Square,
   Sun,
   Contrast,
+  PanelLeft,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,8 @@ interface TitleBarProps {
   onCycleTheme: () => void;
   onOpenSettings: () => void;
   updateAvailableVersion?: string | null;
+  sidebarVisible: boolean;
+  onToggleSidebar: () => void;
 }
 
 export function TitleBar({
@@ -49,6 +52,8 @@ export function TitleBar({
   onCycleTheme,
   onOpenSettings,
   updateAvailableVersion,
+  sidebarVisible,
+  onToggleSidebar,
 }: TitleBarProps) {
   const { t } = useI18n();
   const themeLabel =
@@ -73,6 +78,17 @@ export function TitleBar({
         </div>
 
         <div className="ml-1 flex items-center gap-0.5">
+          <SimpleTooltip content={t.toggleSidebar}>
+            <Button
+              variant={sidebarVisible ? "secondary" : "ghost"}
+              size="icon"
+              onClick={onToggleSidebar}
+              aria-label={t.toggleSidebar}
+              aria-pressed={sidebarVisible}
+            >
+              <PanelLeft />
+            </Button>
+          </SimpleTooltip>
           <SimpleTooltip content={t.backTooltip}>
             <Button
               variant="ghost"
