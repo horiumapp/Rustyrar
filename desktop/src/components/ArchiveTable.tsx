@@ -6,6 +6,7 @@ import {
   FolderArchive,
   FolderOpen,
   FolderOutput,
+  HardDrive,
   HardDriveDownload,
   Lock,
   Copy,
@@ -340,6 +341,7 @@ export function ArchiveTable({
           : sortedDiskItems.map((item) => {
               const selected = selectedPaths.has(item.path);
               const focused = focusedPath === item.path;
+              const isDriveRoot = /^[A-Za-z]:\\$/.test(item.path);
 
               return (
                 <ContextMenu.Root key={item.path}>
@@ -366,9 +368,13 @@ export function ArchiveTable({
                       )}
                     >
                       <div className="flex min-w-0 items-center gap-2 pr-3">
-                        <FileTypeIcon name={item.name} isDir={item.isDir} size={16} className="shrink-0" />
+                        {isDriveRoot ? (
+                          <HardDrive className="size-4 shrink-0 text-[var(--rr-signal)]" />
+                        ) : (
+                          <FileTypeIcon name={item.name} isDir={item.isDir} size={16} className="shrink-0" />
+                        )}
                         <span className={cn("truncate", selected && "font-medium")}>
-                          {item.name}
+                          {isDriveRoot ? `${t.localDrive} ${item.name}` : item.name}
                         </span>
                       </div>
 
@@ -377,7 +383,13 @@ export function ArchiveTable({
                       </span>
 
                       <span className="text-right text-[12px] text-[var(--rr-text-subtle)]">
-                        {item.isDir ? t.typeFolder : item.isArchive ? t.typeArchive : t.typeFile}
+                        {isDriveRoot
+                          ? t.localDrive
+                          : item.isDir
+                            ? t.typeFolder
+                            : item.isArchive
+                              ? t.typeArchive
+                              : t.typeFile}
                       </span>
 
                       <span className="text-right text-[12px] text-[var(--rr-text-subtle)]">-</span>

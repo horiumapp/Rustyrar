@@ -49,6 +49,8 @@ export function Sidebar({
   const { t } = useI18n();
   const placeIcon = (id: string) => {
     switch (id) {
+      case "computer":
+        return <Monitor className="size-4 shrink-0" />;
       case "home":
         return <Home className="size-4 shrink-0" />;
       case "desktop":
@@ -62,6 +64,8 @@ export function Sidebar({
 
   const placeLabel = (place: QuickPlace) => {
     switch (place.id) {
+      case "computer":
+        return t.placeComputer;
       case "home":
         return t.placeHome;
       case "desktop":

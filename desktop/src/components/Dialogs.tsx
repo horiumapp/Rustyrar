@@ -28,10 +28,11 @@ import {
   Switch,
 } from "@/components/ui/primitives";
 import { pickFilesOrFolders, pickFolderDestination, pickSaveArchivePath } from "@/lib/tauri";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, formatBytes } from "@/lib/format";
 import { type Locale, useI18n } from "@/lib/i18n";
 import type {
   ArchiveFormat,
+  ArchiveListing,
   CompressionLevel,
   ContextMenuStatus,
   DensityMode,
@@ -738,5 +739,101 @@ export function SettingsDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/* --- Archive / Folder Info Dialog --- */
+
+interface ArchiveInfoDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  listing: ArchiveListing | null;
+  diskPath: string | null;
+  diskItemCount: number;
+}
+
+export function ArchiveInfoDialog({
+  open,
+  onOpenChange,
+  listing,
+  diskPath,
+  diskItemCount,
+}: ArchiveInfoDialogProps) {
+  const { t } = useI18n();
+
+  const ratioPct =
+    listing && listing.totalUncompressed > 0
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round((1 - listing.archiveSize / listing.totalUncompressed) * 100),
+          ),
+        )
+      : 0;
+
+  const displayName = listing
+    ? basename(listing.archivePath)
+    : diskPath === "__COMPUTER__"
+      ? t.placeComputer
+      : diskPath
+        ? basename(diskPath) || diskPath
+        : "";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{listing ? t.infoDialogTitle : t.infoDiskFolderTitle}</DialogTitle>
+          <DialogDescription className="truncate">{displayName}</DialogDescription>
+        </DialogHeader>
+
+        {listing ? (
+          <div className="mt-3 flex flex-col gap-2.5 text-[12.5px]">
+            <InfoRow label={t.infoFileName} value={basename(listing.archivePath)} />
+            <InfoRow label={t.infoFullPath} value={listing.archivePath} mono />
+            <InfoRow label={t.infoFormat} value={listing.formatLabel} />
+            <InfoRow label={t.infoArchiveSize} value={formatBytes(listing.archiveSize)} />
+            <InfoRow label={t.infoUncompressedSize} value={formatBytes(listing.totalUncompressed)} />
+            <InfoRow label={t.infoCompressionRatio} value={`${ratioPct}%`} />
+            <InfoRow
+              label={t.infoFilesFolders}
+              value={`${listing.entryCount} ${t.filesUnit}, ${listing.folderCount} ${t.typeFolder.toLowerCase()}(s)`}
+            />
+            <InfoRow
+              label={t.infoEncryption}
+              value={listing.hasEncryptedEntries ? t.infoEncryptedYes : t.infoEncryptedNo}
+            />
+          </div>
+        ) : diskPath ? (
+          <div className="mt-3 flex flex-col gap-2.5 text-[12.5px]">
+            <InfoRow label={t.infoFileName} value={displayName} />
+            <InfoRow
+              label={t.infoFullPath}
+              value={diskPath === "__COMPUTER__" ? t.placeComputer : diskPath}
+              mono
+            />
+            <InfoRow label={t.infoVisibleItems} value={String(diskItemCount)} />
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t.close}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InfoRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="grid grid-cols-[136px_1fr] items-start gap-2 border-b border-[var(--rr-line)] pb-1.5 last:border-b-0">
+      <span className="text-[var(--rr-text-subtle)]">{label}</span>
+      <span className={mono ? "break-all font-mono text-[11.5px] text-foreground" : "text-foreground"}>
+        {value}
+      </span>
+    </div>
   );
 }
