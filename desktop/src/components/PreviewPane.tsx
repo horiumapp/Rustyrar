@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Empty } from "@/components/ui/primitives";
 import { FileTypeIcon } from "@/components/FileIcons";
 import { formatBytes, formatRatio } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { ArchiveEntry, PreviewContent } from "@/types/archive";
 
 gsap.registerPlugin(useGSAP);
@@ -29,6 +30,7 @@ export function PreviewPane({
   onExtractEntry,
   onEnterPassword,
 }: PreviewPaneProps) {
+  const { t } = useI18n();
   const paneRef = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -49,7 +51,7 @@ export function PreviewPane({
   return (
     <aside
       ref={paneRef}
-      aria-label="Preview pane"
+      aria-label={t.previewPaneAria}
       className="flex w-[340px] shrink-0 flex-col border-l border-[var(--rr-line)] bg-[var(--rr-paper)]"
     >
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--rr-line)] px-3">
@@ -58,10 +60,10 @@ export function PreviewPane({
             <FileTypeIcon name={entry.name} isDir={entry.isDir} size={16} />
           ) : null}
           <span className="truncate text-[13px] font-semibold text-foreground">
-            {entry ? entry.name : "Preview"}
+            {entry ? entry.name : t.preview}
           </span>
         </div>
-        <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label="Close preview">
+        <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label={t.closePreviewAria}>
           <X />
         </Button>
       </div>
@@ -69,18 +71,18 @@ export function PreviewPane({
       {!entry ? (
         <Empty
           icon={<EyeOff />}
-          title="No file selected"
-          description="Select any text, code, or image entry to inspect its contents without extracting."
+          title={t.noFileSelected}
+          description={t.noFileSelectedDesc}
         />
       ) : entry.isDir ? (
         <Empty
           icon={<FileTypeIcon name={entry.name} isDir size={48} />}
           title={entry.name}
-          description="Folder inside archive. Double-click to open or extract this folder directly."
+          description={t.folderInsideArchiveDesc}
           actions={
             <Button size="sm" onClick={() => onExtractEntry(entry)}>
               <Download data-icon="inline-start" />
-              Extract folder
+              {t.extractFolder}
             </Button>
           }
         />
@@ -89,21 +91,21 @@ export function PreviewPane({
           {/* Metadata strip */}
           <div className="grid grid-cols-2 gap-x-3 gap-y-1 border-b border-[var(--rr-line)] px-3 py-2 text-[12px]">
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--rr-text-subtle)]">Size</span>
+              <span className="text-[var(--rr-text-subtle)]">{t.metaSize}</span>
               <span className="tabular-nums text-foreground">{formatBytes(entry.size)}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--rr-text-subtle)]">Packed</span>
+              <span className="text-[var(--rr-text-subtle)]">{t.metaPacked}</span>
               <span className="tabular-nums text-foreground">
                 {entry.compressedSize !== null ? formatBytes(entry.compressedSize) : "-"}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--rr-text-subtle)]">Ratio</span>
+              <span className="text-[var(--rr-text-subtle)]">{t.metaRatio}</span>
               <span className="tabular-nums text-foreground">{formatRatio(entry.ratio)}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--rr-text-subtle)]">CRC</span>
+              <span className="text-[var(--rr-text-subtle)]">{t.metaCrc}</span>
               <span className="font-mono text-foreground">
                 {entry.crc32 !== null ? entry.crc32.toString(16).toUpperCase().padStart(8, "0") : "-"}
               </span>
@@ -125,7 +127,7 @@ export function PreviewPane({
                 {entry.encrypted ? (
                   <Button size="sm" variant="outline" onClick={onEnterPassword}>
                     <Lock data-icon="inline-start" />
-                    Enter password
+                    {t.enterPassword}
                   </Button>
                 ) : null}
               </div>
@@ -138,7 +140,7 @@ export function PreviewPane({
                   </Badge>
                   {preview.truncated ? (
                     <span className="text-[11px] text-[var(--rr-text-subtle)]">
-                      Truncated at 512 KB
+                      {t.truncatedAt512Kb}
                     </span>
                   ) : null}
                 </div>
@@ -181,7 +183,7 @@ export function PreviewPane({
             </span>
             <Button size="sm" variant="outline" onClick={() => onExtractEntry(entry)}>
               <Download data-icon="inline-start" />
-              Extract
+              {t.extract}
             </Button>
           </div>
         </div>

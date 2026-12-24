@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, SimpleTooltip } from "@/components/ui/primitives";
 import { basename } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { ArchiveListing } from "@/types/archive";
 
 interface ToolbarProps {
@@ -53,6 +54,7 @@ export function Toolbar({
   onEnterPassword,
   busy,
 }: ToolbarProps) {
+  const { t } = useI18n();
   const archiveSegments = archiveSubPath ? archiveSubPath.split("/").filter(Boolean) : [];
   const diskSegments = diskPath
     ? diskPath.split(/[\\/]+/).filter(Boolean)
@@ -63,7 +65,7 @@ export function Toolbar({
       {/* Row 1: Breadcrumb Path Bar (Arke 44px pane row) */}
       <div className="flex h-11 items-center justify-between gap-2 px-3">
         <nav
-          aria-label="Current location"
+          aria-label={t.currentLocationAria}
           className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-[var(--rr-r-8)] border border-[var(--rr-line)] bg-[var(--rr-wash)] px-2.5 py-1 text-[13px]"
         >
           {listing ? (
@@ -122,7 +124,7 @@ export function Toolbar({
               })}
             </>
           ) : (
-            <span className="px-1 text-[var(--rr-text-subtle)]">No archive open</span>
+            <span className="px-1 text-[var(--rr-text-subtle)]">{t.noArchiveOpen}</span>
           )}
         </nav>
 
@@ -132,7 +134,7 @@ export function Toolbar({
             {listing.hasEncryptedEntries ? (
               <Button variant="ghost" size="sm" onClick={onEnterPassword}>
                 <Lock data-icon="inline-start" />
-                Password
+                {t.password}
               </Button>
             ) : null}
           </div>
@@ -144,7 +146,7 @@ export function Toolbar({
         <div className="flex items-center gap-1.5 overflow-x-auto">
           <Button variant="outline" size="sm" onClick={onOpenArchiveDialog}>
             <FolderOpen data-icon="inline-start" />
-            Open archive
+            {t.openArchive}
           </Button>
           <Button
             variant={listing ? "secondary" : "default"}
@@ -152,7 +154,7 @@ export function Toolbar({
             onClick={onOpenCreateDialog}
           >
             <PackagePlus data-icon="inline-start" />
-            {diskPath && selectedCount > 0 ? `Compress (${selectedCount})` : "Create archive"}
+            {diskPath && selectedCount > 0 ? t.compressCount(selectedCount) : t.createArchive}
           </Button>
 
           {listing ? (
@@ -160,19 +162,19 @@ export function Toolbar({
               <div className="mx-1 h-4 w-px bg-[var(--rr-line)]" />
               <Button variant="default" size="sm" disabled={busy} onClick={onExtractToFolder}>
                 <FolderOutput data-icon="inline-start" />
-                {selectedCount > 0 ? `Extract selected (${selectedCount})` : "Extract to folder"}
+                {selectedCount > 0 ? t.extractSelectedCount(selectedCount) : t.extractToFolder}
               </Button>
               <Button variant="secondary" size="sm" disabled={busy} onClick={onExtractHere}>
                 <HardDriveDownload data-icon="inline-start" />
-                Extract here
+                {t.extractHere}
               </Button>
               <Button variant="ghost" size="sm" disabled={busy} onClick={onExtractCustom}>
                 <Plus data-icon="inline-start" />
-                Extract to…
+                {t.extractToEllipsis}
               </Button>
               <Button variant="ghost" size="sm" disabled={busy} onClick={onTestArchive}>
                 <CheckCircle2 data-icon="inline-start" />
-                Test
+                {t.test}
               </Button>
             </>
           ) : null}
@@ -180,14 +182,14 @@ export function Toolbar({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {listing ? (
-            <SimpleTooltip content="Toggle Quick Look preview (Space)">
+            <SimpleTooltip content={t.previewTooltip}>
               <Button
                 variant={previewOpen ? "secondary" : "ghost"}
                 size="sm"
                 onClick={onTogglePreview}
               >
                 <Eye data-icon="inline-start" />
-                Preview
+                {t.preview}
               </Button>
             </SimpleTooltip>
           ) : null}

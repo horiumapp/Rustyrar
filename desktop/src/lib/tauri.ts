@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
+import { getTranslations } from "@/lib/i18n";
 import type {
   ArchiveListing,
   ContextMenuStatus,
@@ -114,7 +115,7 @@ export async function setContextMenuEnabled(enabled: boolean): Promise<ContextMe
 }
 
 export async function getAppVersion(): Promise<string> {
-  if (!isTauriRuntime()) return "0.3.1";
+  if (!isTauriRuntime()) return "0.3.7";
   return invoke<string>("get_app_version_cmd");
 }
 
@@ -142,12 +143,13 @@ export async function isArchiveFile(path: string): Promise<boolean> {
 }
 
 export async function pickArchiveToOpen(): Promise<string | null> {
+  const t = getTranslations();
   const res = await open({
     multiple: false,
-    title: "Open archive",
+    title: t.openArchive,
     filters: [
       {
-        name: "Archives",
+        name: t.dialogArchivesFilter,
         extensions: ["zip", "rar", "7z", "tar", "gz", "tgz", "zst", "zstd", "tzst"],
       },
     ],
@@ -156,30 +158,33 @@ export async function pickArchiveToOpen(): Promise<string | null> {
 }
 
 export async function pickFilesOrFolders(directory = false): Promise<string[]> {
+  const t = getTranslations();
   const res = await open({
     multiple: true,
     directory,
-    title: directory ? "Select folders to compress" : "Select files to compress",
+    title: directory ? t.dialogSelectFoldersCompress : t.dialogSelectFilesCompress,
   });
   if (Array.isArray(res)) return res;
   if (typeof res === "string") return [res];
   return [];
 }
 
-export async function pickFolderDestination(title = "Select extraction folder"): Promise<string | null> {
+export async function pickFolderDestination(title?: string): Promise<string | null> {
+  const t = getTranslations();
   const res = await open({
     directory: true,
     multiple: false,
-    title,
+    title: title ?? t.dialogSelectExtractFolder,
   });
   return typeof res === "string" ? res : null;
 }
 
 export async function pickSaveArchivePath(defaultName: string, ext: string): Promise<string | null> {
+  const t = getTranslations();
   const res = await save({
-    title: "Create archive",
+    title: t.createArchive,
     defaultPath: defaultName,
-    filters: [{ name: `${ext.toUpperCase()} Archive`, extensions: ext.split(".") }],
+    filters: [{ name: t.dialogFormatArchiveFilter(ext), extensions: ext.split(".") }],
   });
   return typeof res === "string" ? res : null;
 }

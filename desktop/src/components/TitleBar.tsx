@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Keycap, SimpleTooltip } from "@/components/ui/primitives";
 import { RustyRarMark } from "@/components/FileIcons";
+import { useI18n } from "@/lib/i18n";
 import { windowControls } from "@/lib/tauri";
 import type { ThemeMode } from "@/types/archive";
 
@@ -49,8 +50,9 @@ export function TitleBar({
   onOpenSettings,
   updateAvailableVersion,
 }: TitleBarProps) {
+  const { t } = useI18n();
   const themeLabel =
-    theme === "light" ? "Theme: Light" : theme === "dark" ? "Theme: Dark" : "Theme: Soft Gray";
+    theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeGray;
 
   return (
     <header
@@ -71,35 +73,35 @@ export function TitleBar({
         </div>
 
         <div className="ml-1 flex items-center gap-0.5">
-          <SimpleTooltip content="Back (Alt+Left)">
+          <SimpleTooltip content={t.backTooltip}>
             <Button
               variant="ghost"
               size="icon"
               disabled={!canBack}
               onClick={onBack}
-              aria-label="Back"
+              aria-label={t.backAria}
             >
               <ArrowLeft />
             </Button>
           </SimpleTooltip>
-          <SimpleTooltip content="Forward (Alt+Right)">
+          <SimpleTooltip content={t.forwardTooltip}>
             <Button
               variant="ghost"
               size="icon"
               disabled={!canForward}
               onClick={onForward}
-              aria-label="Forward"
+              aria-label={t.forwardAria}
             >
               <ArrowRight />
             </Button>
           </SimpleTooltip>
-          <SimpleTooltip content="Up one folder (Backspace)">
+          <SimpleTooltip content={t.upTooltip}>
             <Button
               variant="ghost"
               size="icon"
               disabled={!canUp}
               onClick={onUp}
-              aria-label="Up"
+              aria-label={t.upAria}
             >
               <ArrowUp />
             </Button>
@@ -119,15 +121,15 @@ export function TitleBar({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filter entries"
-            aria-label="Filter entries"
+            placeholder={t.filterPlaceholder}
+            aria-label={t.filterPlaceholder}
             className="h-full w-full rounded-[var(--rr-r-8)] bg-transparent pr-14 pl-8 text-[13px] text-foreground placeholder:text-[var(--rr-text-subtle)]"
           />
           {searchQuery ? (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              aria-label="Clear filter"
+              aria-label={t.clearFilterAria}
               className="absolute right-1.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-[var(--rr-r-4)] text-[var(--rr-text-subtle)] hover:bg-[var(--rr-wash-strong)] hover:text-foreground"
             >
               <X className="size-3.5" />
@@ -154,23 +156,23 @@ export function TitleBar({
         </SimpleTooltip>
 
         {updateAvailableVersion ? (
-          <SimpleTooltip content={`Update available: v${updateAvailableVersion}`}>
+          <SimpleTooltip content={t.updateAvailableTooltip(updateAvailableVersion)}>
             <button
               type="button"
               onClick={onOpenSettings}
               className="mr-1 inline-flex h-7 cursor-pointer items-center gap-1 rounded-[var(--rr-r-8)] border border-[var(--rr-signal-line)] bg-[var(--rr-signal-wash)] px-2 text-[11px] font-medium text-[var(--rr-signal)] transition-colors hover:bg-[var(--rr-signal-wash-hover)]"
             >
-              Update v{updateAvailableVersion}
+              {t.updateBadge(updateAvailableVersion)}
             </button>
           </SimpleTooltip>
         ) : null}
 
-        <SimpleTooltip content="Settings">
+        <SimpleTooltip content={t.settings}>
           <Button
             variant="ghost"
             size="icon"
             onClick={onOpenSettings}
-            aria-label="Settings"
+            aria-label={t.settings}
           >
             <Settings />
           </Button>
@@ -179,7 +181,7 @@ export function TitleBar({
         <div className="ml-1 flex items-center">
           <button
             type="button"
-            aria-label="Minimize"
+            aria-label={t.minimize}
             onClick={() => windowControls.minimize()}
             className="inline-flex h-8 w-10 cursor-pointer items-center justify-center rounded-[var(--rr-r-4)] text-[var(--rr-text-muted)] transition-colors hover:bg-[var(--rr-wash-strong)] hover:text-foreground"
           >
@@ -187,7 +189,7 @@ export function TitleBar({
           </button>
           <button
             type="button"
-            aria-label="Maximize"
+            aria-label={t.maximize}
             onClick={() => windowControls.toggleMaximize()}
             className="inline-flex h-8 w-10 cursor-pointer items-center justify-center rounded-[var(--rr-r-4)] text-[var(--rr-text-muted)] transition-colors hover:bg-[var(--rr-wash-strong)] hover:text-foreground"
           >
@@ -195,7 +197,7 @@ export function TitleBar({
           </button>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t.close}
             onClick={() => windowControls.close()}
             className="inline-flex h-8 w-10 cursor-pointer items-center justify-center rounded-[var(--rr-r-4)] text-[var(--rr-text-muted)] transition-colors hover:bg-[var(--rr-danger)] hover:text-white"
           >

@@ -12,6 +12,7 @@ import {
   Layers,
 } from "lucide-react";
 import { SimpleTooltip } from "@/components/ui/primitives";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { basename } from "@/lib/format";
 import type { QuickPlace } from "@/types/archive";
@@ -45,6 +46,7 @@ export function Sidebar({
   onChangeFilter,
   hasOpenArchive,
 }: SidebarProps) {
+  const { t } = useI18n();
   const placeIcon = (id: string) => {
     switch (id) {
       case "home":
@@ -58,9 +60,24 @@ export function Sidebar({
     }
   };
 
+  const placeLabel = (place: QuickPlace) => {
+    switch (place.id) {
+      case "home":
+        return t.placeHome;
+      case "desktop":
+        return t.placeDesktop;
+      case "downloads":
+        return t.placeDownloads;
+      case "documents":
+        return t.placeDocuments;
+      default:
+        return place.label;
+    }
+  };
+
   return (
     <aside
-      aria-label="Sidebar navigation"
+      aria-label={t.sidebarNavAria}
       className={cn(
         "flex shrink-0 flex-col justify-between overflow-hidden px-1.5 pb-2",
         collapsed ? "w-[52px]" : "w-[248px]",
@@ -71,14 +88,14 @@ export function Sidebar({
         <div className="flex items-center justify-between px-2 pt-1">
           {!collapsed ? (
             <span className="text-[12px] font-semibold text-[var(--rr-text-muted)]">
-              Places
+              {t.placesHeader}
             </span>
           ) : null}
-          <SimpleTooltip content={collapsed ? "Expand sidebar" : "Collapse sidebar"} side="right">
+          <SimpleTooltip content={collapsed ? t.expandSidebar : t.collapseSidebar} side="right">
             <button
               type="button"
               onClick={onToggleCollapse}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={collapsed ? t.expandSidebar : t.collapseSidebar}
               className="inline-flex size-6 cursor-pointer items-center justify-center rounded-[var(--rr-r-4)] text-[var(--rr-text-subtle)] transition-colors hover:bg-[var(--rr-wash)] hover:text-foreground"
             >
               {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
@@ -87,7 +104,7 @@ export function Sidebar({
         </div>
 
         {/* Quick Places */}
-        <nav className="flex flex-col gap-0.5" aria-label="Quick access">
+        <nav className="flex flex-col gap-0.5" aria-label={t.quickAccessAria}>
           {quickPlaces.map((place) => {
             const active = !activeArchivePath && activeDiskPath === place.path;
             return (
@@ -96,7 +113,7 @@ export function Sidebar({
                 collapsed={collapsed}
                 active={active}
                 icon={placeIcon(place.id)}
-                label={place.label}
+                label={placeLabel(place)}
                 onClick={() => onOpenDiskPlace(place.path)}
               />
             );
@@ -110,7 +127,7 @@ export function Sidebar({
               <>
                 <div className="mx-2 my-1 h-px bg-[var(--rr-line)]" />
                 <span className="px-2 text-[12px] font-semibold text-[var(--rr-text-muted)]">
-                  Archive scope
+                  {t.archiveScopeHeader}
                 </span>
               </>
             ) : (
@@ -121,28 +138,28 @@ export function Sidebar({
                 collapsed={collapsed}
                 active={entryFilter === "all"}
                 icon={<Layers className="size-4 shrink-0" />}
-                label="All entries"
+                label={t.allEntries}
                 onClick={() => onChangeFilter("all")}
               />
               <SidebarItem
                 collapsed={collapsed}
                 active={entryFilter === "folders"}
                 icon={<Folder className="size-4 shrink-0" />}
-                label="Folders only"
+                label={t.foldersOnly}
                 onClick={() => onChangeFilter("folders")}
               />
               <SidebarItem
                 collapsed={collapsed}
                 active={entryFilter === "files"}
                 icon={<FileText className="size-4 shrink-0" />}
-                label="Files only"
+                label={t.filesOnly}
                 onClick={() => onChangeFilter("files")}
               />
               <SidebarItem
                 collapsed={collapsed}
                 active={entryFilter === "encrypted"}
                 icon={<Lock className="size-4 shrink-0" />}
-                label="Encrypted"
+                label={t.encryptedOnly}
                 onClick={() => onChangeFilter("encrypted")}
               />
             </div>
@@ -155,7 +172,7 @@ export function Sidebar({
             <div className="mx-2 my-1 h-px bg-[var(--rr-line)]" />
             {!collapsed ? (
               <span className="px-2 text-[12px] font-semibold text-[var(--rr-text-muted)]">
-                Recent archives
+                {t.recentArchivesHeader}
               </span>
             ) : null}
             <div className="flex flex-col gap-0.5">
