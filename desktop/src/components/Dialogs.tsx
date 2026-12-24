@@ -586,7 +586,7 @@ export function SettingsDialog({
         </DialogHeader>
 
         <FieldGroup className="mt-4">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <Field>
               <FieldLabel htmlFor="settings-theme">{t.colorTheme}</FieldLabel>
               <Select value={theme} onValueChange={(v) => onThemeChange(v as ThemeMode)}>
@@ -618,22 +618,22 @@ export function SettingsDialog({
                 </SelectContent>
               </Select>
             </Field>
-
-            <Field>
-              <FieldLabel htmlFor="settings-language">{t.languageLabel}</FieldLabel>
-              <Select value={locale} onValueChange={(v) => setLocale(v as Locale)}>
-                <SelectTrigger id="settings-language" aria-label={t.languageLabel}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="pt-BR">{t.langPtBr}</SelectItem>
-                    <SelectItem value="en">{t.langEn}</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
           </div>
+
+          <Field orientation="horizontal">
+            <FieldLabel htmlFor="settings-language">{t.languageLabel}</FieldLabel>
+            <Select value={locale} onValueChange={(v) => setLocale(v as Locale)}>
+              <SelectTrigger id="settings-language" className="w-[210px] shrink-0" aria-label={t.languageLabel}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="pt-BR">{t.langPtBr}</SelectItem>
+                  <SelectItem value="en">{t.langEn}</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
 
           <Separator className="my-1" />
 
