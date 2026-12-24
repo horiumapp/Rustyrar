@@ -46,6 +46,7 @@ import {
   windowControls,
 } from "@/lib/tauri";
 import { basename, dirname, formatBytes, stripArchiveExtension } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type {
   ArchiveEntry,
   ArchiveListing,
@@ -72,6 +73,7 @@ const THEME_STORAGE_KEY = "rustyrar.theme";
 const DENSITY_STORAGE_KEY = "rustyrar.density";
 
 export function App() {
+  const { t } = useI18n();
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === "dark" || saved === "gray" || saved === "light") return saved;
@@ -148,7 +150,7 @@ export function App() {
     enabled: false,
     executable: null,
   });
-  const [appVersion, setAppVersion] = useState("0.3.1");
+  const [appVersion, setAppVersion] = useState("0.3.7");
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
@@ -231,7 +233,7 @@ export function App() {
         if (e?.code === "password_required" || e?.code === "invalid_password") {
           setPendingPasswordTarget({ path, action: "open" });
           setPasswordPromptErr(
-            e.code === "invalid_password" ? "Incorrect password. Try again." : null,
+            e.code === "invalid_password" ? t.incorrectPasswordRetry : null,
           );
           setPasswordPromptOpen(true);
         } else {
@@ -276,7 +278,7 @@ export function App() {
           if (pwArchive) {
             setPendingPasswordTarget({ path: pwArchive, action: "extract_folder" });
             setPasswordPromptErr(
-              payload.errorCode === "invalid_password" ? "Incorrect password." : null,
+              payload.errorCode === "invalid_password" ? t.incorrectPassword : null,
             );
             setPasswordPromptOpen(true);
           }
@@ -903,7 +905,7 @@ export function App() {
                   onClick={() => setBannerError(null)}
                   className="ml-2 cursor-pointer text-[12px] font-medium underline"
                 >
-                  Dismiss
+                  {t.dismiss}
                 </button>
               </div>
             ) : null}
@@ -985,35 +987,35 @@ export function App() {
                 {listing ? (
                   <>
                     <span>
-                      {visibleArchiveRows.length} items ({listing.entryCount} files, {listing.folderCount} folders)
+                      {t.statusArchiveItems(visibleArchiveRows.length, listing.entryCount, listing.folderCount)}
                     </span>
                     {selectedPaths.size > 0 ? (
                       <span className="text-foreground">
-                        {selectedPaths.size} selected ({formatBytes(selectedSizeSum)})
+                        {t.statusSelected(selectedPaths.size, formatBytes(selectedSizeSum))}
                       </span>
                     ) : null}
                   </>
                 ) : diskPath ? (
                   <>
-                    <span>{visibleDiskItems.length} items</span>
+                    <span>{t.statusDiskItems(visibleDiskItems.length)}</span>
                     {selectedPaths.size > 0 ? (
                       <span className="text-foreground">
-                        {selectedPaths.size} selected ({formatBytes(selectedSizeSum)})
+                        {t.statusSelected(selectedPaths.size, formatBytes(selectedSizeSum))}
                       </span>
                     ) : null}
                   </>
                 ) : (
-                  <span>Ready</span>
+                  <span>{t.statusReady}</span>
                 )}
               </div>
 
               <div className="flex items-center gap-3">
                 {listing ? (
                   <span>
-                    Archive: {formatBytes(listing.archiveSize)} · Uncompressed: {formatBytes(listing.totalUncompressed)}
+                    {t.statusArchiveSummary(formatBytes(listing.archiveSize), formatBytes(listing.totalUncompressed))}
                   </span>
                 ) : (
-                  <span>Drag files here to compress or extract</span>
+                  <span>{t.statusDragHint}</span>
                 )}
               </div>
             </footer>
@@ -1049,7 +1051,7 @@ export function App() {
               setActiveJobMeta({
                 operation: "create",
                 sourcePath: opts.outputPath,
-                destinationLabel: `${opts.inputs.length} item(s) · ${opts.format.toUpperCase()}`,
+                destinationLabel: t.destinationItemsLabel(opts.inputs.length, opts.format.toUpperCase()),
               });
               const jobId = await startCreate(opts);
               setActiveJobId(jobId);

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { RustyRarMark } from "@/components/FileIcons";
 import { Progress } from "@/components/ui/primitives";
 import { basename, formatBytes, formatDurationHms, formatElapsed, formatSpeed } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { JobFinishedPayload, ProgressEvent } from "@/types/archive";
 
 gsap.registerPlugin(useGSAP);
@@ -49,6 +50,7 @@ export function OperationCenter({
   onOpenFolder,
   onOpenFullApp,
 }: OperationCenterProps) {
+  const { t } = useI18n();
   const modalRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -78,17 +80,17 @@ export function OperationCenter({
   const targetName = jobMeta?.sourcePath ? basename(jobMeta.sourcePath) : "archive";
   const windowTitle =
     op === "create"
-      ? `Creating ${targetName}`
+      ? t.opCreating(targetName)
       : op === "test"
-        ? `Testing ${targetName}`
-        : `Extracting from ${targetName}`;
+        ? t.opTesting(targetName)
+        : t.opExtracting(targetName);
   const actionVerb = progress?.paused
-    ? "paused"
+    ? t.verbPaused
     : op === "create"
-      ? "compressing"
+      ? t.verbCompressing
       : op === "test"
-        ? "testing"
-        : "extracting";
+        ? t.verbTesting
+        : t.verbExtracting;
 
   const pct = Math.min(100, Math.max(0, Math.round(progress?.percent ?? 0)));
   const isPaused = Boolean(progress?.paused);
@@ -109,16 +111,16 @@ export function OperationCenter({
               {isRunning
                 ? windowTitle
                 : lastOutcome?.ok
-                  ? `Done — ${targetName}`
+                  ? t.doneTitle(targetName)
                   : lastOutcome?.cancelled
-                    ? `Cancelled — ${targetName}`
+                    ? t.cancelledTitle(targetName)
                     : lastOutcome
-                      ? `Failed — ${targetName}`
+                      ? t.failedTitle(targetName)
                       : "RustyRAR"}
             </span>
             {isRunning && isPaused ? (
               <span className="rounded-[var(--rr-r-4)] border border-[var(--rr-signal-line)] bg-[var(--rr-signal-wash)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--rr-signal)]">
-                Paused
+                {t.pausedBadge}
               </span>
             ) : null}
           </div>
@@ -127,7 +129,7 @@ export function OperationCenter({
               variant="ghost"
               size="icon-xs"
               onClick={onMinimizeWindow}
-              aria-label="Minimize"
+              aria-label={t.minimize}
             >
               <Minus />
             </Button>
@@ -138,7 +140,7 @@ export function OperationCenter({
                 if (isRunning && activeJobId !== null) onCancel(activeJobId);
                 onCloseWindow?.();
               }}
-              aria-label="Close"
+              aria-label={t.close}
             >
               <X />
             </Button>
@@ -155,13 +157,13 @@ export function OperationCenter({
               ) : null}
               {jobMeta?.destinationLabel ? (
                 <div className="truncate text-[11px] text-[var(--rr-text-subtle)]" title={jobMeta.destinationLabel}>
-                  To: {jobMeta.destinationLabel}
+                  {t.toDestination} {jobMeta.destinationLabel}
                 </div>
               ) : null}
               <div className="flex items-baseline justify-between gap-2 text-[12px]">
                 <span className="truncate text-foreground">
                   <span className="mr-1.5 text-[var(--rr-text-subtle)]">{actionVerb}</span>
-                  <span className="font-mono">{progress?.currentFile || "Scanning entries…"}</span>
+                  <span className="font-mono">{progress?.currentFile || t.scanningEntries}</span>
                 </span>
                 <span className="shrink-0 font-mono tabular-nums text-[var(--rr-text-muted)]">
                   {pct}%
@@ -172,17 +174,17 @@ export function OperationCenter({
 
             <div className="flex flex-col gap-2.5 rounded-[var(--rr-r-8)] border border-[var(--rr-line)] bg-[var(--rr-surface)] p-3">
               <div className="grid grid-cols-[1fr_auto] gap-y-1 text-[12px]">
-                <span className="text-[var(--rr-text-muted)]">Elapsed time</span>
+                <span className="text-[var(--rr-text-muted)]">{t.elapsedTime}</span>
                 <span className="font-mono tabular-nums text-foreground">
                   {formatDurationHms(progress?.elapsedMs ?? 0)}
                 </span>
 
-                <span className="text-[var(--rr-text-muted)]">Time left</span>
+                <span className="text-[var(--rr-text-muted)]">{t.timeLeft}</span>
                 <span className="font-mono tabular-nums text-foreground">
-                  {isPaused ? "Paused" : formatDurationHms(progress?.etaMs)}
+                  {isPaused ? t.pausedBadge : formatDurationHms(progress?.etaMs)}
                 </span>
 
-                <span className="text-[var(--rr-text-muted)]">Speed</span>
+                <span className="text-[var(--rr-text-muted)]">{t.speed}</span>
                 <span className="font-mono tabular-nums text-foreground">
                   {formatSpeed(progress?.speedMbS ?? 0)}
                 </span>
@@ -191,9 +193,9 @@ export function OperationCenter({
               <div className="border-t border-[var(--rr-line)] pt-2">
                 <div className="mb-1.5 flex items-center justify-between text-[12px] tabular-nums">
                   <span className="truncate text-[var(--rr-text-muted)]">
-                    Processed{" "}
+                    {t.processed}{" "}
                     {progress
-                      ? `(${progress.filesDone}/${progress.filesTotal || "?"} files · ${formatBytes(progress.bytesDone)}${progress.bytesTotal > 0 ? ` / ${formatBytes(progress.bytesTotal)}` : ""})`
+                      ? `(${progress.filesDone}/${progress.filesTotal || "?"} ${t.filesUnit} · ${formatBytes(progress.bytesDone)}${progress.bytesTotal > 0 ? ` / ${formatBytes(progress.bytesTotal)}` : ""})`
                       : ""}
                   </span>
                   <span className="shrink-0 font-mono text-foreground">{pct}%</span>
@@ -204,11 +206,11 @@ export function OperationCenter({
 
             <div className="mt-auto flex items-center justify-between gap-2 pt-0.5">
               <Button variant="ghost" size="sm" onClick={onOpenFullApp}>
-                Open app
+                {t.openApp}
               </Button>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={onMinimizeWindow}>
-                  Background
+                  {t.background}
                 </Button>
                 <Button
                   variant="outline"
@@ -216,14 +218,14 @@ export function OperationCenter({
                   onClick={() => activeJobId !== null && onTogglePause(activeJobId, !isPaused)}
                 >
                   {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-                  {isPaused ? "Resume" : "Pause"}
+                  {isPaused ? t.resume : t.pause}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => activeJobId !== null && onCancel(activeJobId)}
                 >
-                  Cancel
+                  {t.cancel}
                 </Button>
               </div>
             </div>
@@ -240,14 +242,18 @@ export function OperationCenter({
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-[14px] font-semibold text-foreground">
                     {lastOutcome.ok
-                      ? `Completed (${lastOutcome.summary?.filesProcessed ?? 0} files)`
+                      ? t.completedCount(lastOutcome.summary?.filesProcessed ?? 0)
                       : lastOutcome.cancelled
-                        ? "Operation cancelled"
-                        : "Operation failed"}
+                        ? t.operationCancelled
+                        : t.operationFailed}
                   </span>
                   <span className="break-words text-[12px] text-[var(--rr-text-muted)]">
                     {lastOutcome.ok && lastOutcome.summary
-                      ? `${formatBytes(lastOutcome.summary.bytesProcessed)} at ${formatSpeed(lastOutcome.summary.averageSpeedMbS)} in ${formatElapsed(lastOutcome.summary.elapsedMs)}`
+                      ? t.summaryProcessed(
+                          formatBytes(lastOutcome.summary.bytesProcessed),
+                          formatSpeed(lastOutcome.summary.averageSpeedMbS),
+                          formatElapsed(lastOutcome.summary.elapsedMs),
+                        )
                       : lastOutcome.error}
                   </span>
                   {outPath && lastOutcome.ok ? (
@@ -261,24 +267,24 @@ export function OperationCenter({
 
             <div className="mt-auto flex items-center justify-between gap-2 pt-0.5">
               <Button variant="ghost" size="sm" onClick={onOpenFullApp}>
-                Open app
+                {t.openApp}
               </Button>
               <div className="flex items-center gap-2">
                 {lastOutcome.ok && outPath && onOpenFolder ? (
                   <Button variant="outline" size="sm" onClick={() => onOpenFolder(outPath)}>
                     <FolderOpen className="size-3.5" />
-                    Open folder
+                    {t.openFolder}
                   </Button>
                 ) : null}
                 <Button size="sm" onClick={onCloseWindow}>
-                  Close
+                  {t.close}
                 </Button>
               </div>
             </div>
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center rounded-[var(--rr-r-8)] border border-[var(--rr-line)] bg-[var(--rr-surface)] text-[13px] text-[var(--rr-text-muted)]">
-            Preparing operation…
+            {t.preparingOperation}
           </div>
         )}
       </div>
@@ -306,7 +312,7 @@ export function OperationCenter({
               </span>
               {isPaused ? (
                 <span className="rounded-[var(--rr-r-4)] border border-[var(--rr-signal-line)] bg-[var(--rr-signal-wash)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--rr-signal)]">
-                  Paused
+                  {t.pausedBadge}
                 </span>
               ) : null}
             </div>
@@ -314,8 +320,8 @@ export function OperationCenter({
               variant="ghost"
               size="icon-xs"
               onClick={onToggleBackground}
-              aria-label="Send to background"
-              title="Run in background"
+              aria-label={t.sendToBackgroundAria}
+              title={t.runInBackgroundTitle}
             >
               <Minimize2 />
             </Button>
@@ -330,13 +336,13 @@ export function OperationCenter({
             ) : null}
             {jobMeta?.destinationLabel ? (
               <div className="truncate text-[11px] text-[var(--rr-text-subtle)]" title={jobMeta.destinationLabel}>
-                To: {jobMeta.destinationLabel}
+                {t.toDestination} {jobMeta.destinationLabel}
               </div>
             ) : null}
             <div className="flex items-baseline justify-between gap-2 text-[12px]">
               <span className="truncate text-foreground">
                 <span className="mr-1.5 text-[var(--rr-text-subtle)]">{actionVerb}</span>
-                <span className="font-mono">{progress?.currentFile || "Scanning entries…"}</span>
+                <span className="font-mono">{progress?.currentFile || t.scanningEntries}</span>
               </span>
               <span className="shrink-0 font-mono tabular-nums text-[var(--rr-text-muted)]">
                 {pct}%
@@ -348,17 +354,17 @@ export function OperationCenter({
           {/* Section 2: Elapsed time, Time left & Processed */}
           <div className="flex flex-col gap-2.5 rounded-[var(--rr-r-8)] border border-[var(--rr-line)] bg-[var(--rr-surface)] p-3">
             <div className="grid grid-cols-[1fr_auto] gap-y-1 text-[12px]">
-              <span className="text-[var(--rr-text-muted)]">Elapsed time</span>
+              <span className="text-[var(--rr-text-muted)]">{t.elapsedTime}</span>
               <span className="font-mono tabular-nums text-foreground">
                 {formatDurationHms(progress?.elapsedMs ?? 0)}
               </span>
 
-              <span className="text-[var(--rr-text-muted)]">Time left</span>
+              <span className="text-[var(--rr-text-muted)]">{t.timeLeft}</span>
               <span className="font-mono tabular-nums text-foreground">
-                {isPaused ? "Paused" : formatDurationHms(progress?.etaMs)}
+                {isPaused ? t.pausedBadge : formatDurationHms(progress?.etaMs)}
               </span>
 
-              <span className="text-[var(--rr-text-muted)]">Speed</span>
+              <span className="text-[var(--rr-text-muted)]">{t.speed}</span>
               <span className="font-mono tabular-nums text-foreground">
                 {formatSpeed(progress?.speedMbS ?? 0)}
               </span>
@@ -367,9 +373,9 @@ export function OperationCenter({
             <div className="border-t border-[var(--rr-line)] pt-2">
               <div className="mb-1.5 flex items-center justify-between text-[12px] tabular-nums">
                 <span className="text-[var(--rr-text-muted)]">
-                  Processed{" "}
+                  {t.processed}{" "}
                   {progress
-                    ? `(${progress.filesDone}/${progress.filesTotal || "?"} files · ${formatBytes(progress.bytesDone)}${progress.bytesTotal > 0 ? ` / ${formatBytes(progress.bytesTotal)}` : ""})`
+                    ? `(${progress.filesDone}/${progress.filesTotal || "?"} ${t.filesUnit} · ${formatBytes(progress.bytesDone)}${progress.bytesTotal > 0 ? ` / ${formatBytes(progress.bytesTotal)}` : ""})`
                     : ""}
                 </span>
                 <span className="font-mono text-foreground">{pct}%</span>
@@ -381,7 +387,7 @@ export function OperationCenter({
           {/* Bottom actions matching WinRAR layout: Background, Pause/Resume, Cancel */}
           <div className="flex items-center justify-end gap-2 pt-0.5">
             <Button variant="outline" size="sm" onClick={onToggleBackground}>
-              Background
+              {t.background}
             </Button>
             <Button
               variant="outline"
@@ -389,14 +395,14 @@ export function OperationCenter({
               onClick={() => activeJobId !== null && onTogglePause(activeJobId, !isPaused)}
             >
               {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-              {isPaused ? "Resume" : "Pause"}
+              {isPaused ? t.resume : t.pause}
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={() => activeJobId !== null && onCancel(activeJobId)}
             >
-              Cancel
+              {t.cancel}
             </Button>
           </div>
         </div>
@@ -420,8 +426,8 @@ export function OperationCenter({
                 {windowTitle}
               </span>
               <span className="truncate font-mono text-[11px] text-[var(--rr-text-subtle)]">
-                {isPaused ? "Paused · " : ""}
-                {progress?.currentFile || "Scanning entries…"}
+                {isPaused ? `${t.pausedBadge} · ` : ""}
+                {progress?.currentFile || t.scanningEntries}
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -429,8 +435,8 @@ export function OperationCenter({
                 variant="ghost"
                 size="icon-xs"
                 onClick={onToggleBackground}
-                aria-label="Show progress window"
-                title="Show progress window"
+                aria-label={t.showProgressWindowAria}
+                title={t.showProgressWindowAria}
               >
                 <Maximize2 />
               </Button>
@@ -439,14 +445,14 @@ export function OperationCenter({
                 size="sm"
                 onClick={() => activeJobId !== null && onTogglePause(activeJobId, !isPaused)}
               >
-                {isPaused ? "Resume" : "Pause"}
+                {isPaused ? t.resume : t.pause}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => activeJobId !== null && onCancel(activeJobId)}
               >
-                Cancel
+                {t.cancel}
               </Button>
             </div>
           </div>
@@ -456,8 +462,8 @@ export function OperationCenter({
           <div className="flex items-center justify-between text-[12px] tabular-nums text-[var(--rr-text-muted)]">
             <span>
               {progress
-                ? `${progress.filesDone}/${progress.filesTotal || "?"} files (${pct}%)`
-                : "Starting…"}
+                ? `${progress.filesDone}/${progress.filesTotal || "?"} ${t.filesUnit} (${pct}%)`
+                : t.starting}
             </span>
             <span>
               {progress
@@ -478,17 +484,24 @@ export function OperationCenter({
               <span className="text-[13px] font-semibold text-foreground">
                 {lastOutcome.ok
                   ? lastOutcome.testSummary
-                    ? `Verified ${lastOutcome.testSummary.filesTested} files`
-                    : `Completed (${lastOutcome.summary?.filesProcessed ?? 0} files)`
+                    ? t.verifiedCount(lastOutcome.testSummary.filesTested)
+                    : t.completedCount(lastOutcome.summary?.filesProcessed ?? 0)
                   : lastOutcome.cancelled
-                    ? "Operation cancelled"
-                    : "Operation failed"}
+                    ? t.operationCancelled
+                    : t.operationFailed}
               </span>
               <span className="break-words text-[12px] text-[var(--rr-text-muted)]">
                 {lastOutcome.ok && lastOutcome.summary
-                  ? `${formatBytes(lastOutcome.summary.bytesProcessed)} at ${formatSpeed(lastOutcome.summary.averageSpeedMbS)} in ${formatElapsed(lastOutcome.summary.elapsedMs)}`
+                  ? t.summaryProcessed(
+                      formatBytes(lastOutcome.summary.bytesProcessed),
+                      formatSpeed(lastOutcome.summary.averageSpeedMbS),
+                      formatElapsed(lastOutcome.summary.elapsedMs),
+                    )
                   : lastOutcome.ok && lastOutcome.testSummary
-                    ? `${formatBytes(lastOutcome.testSummary.bytesVerified)} checked in ${formatElapsed(lastOutcome.testSummary.elapsedMs)}`
+                    ? t.summaryVerified(
+                        formatBytes(lastOutcome.testSummary.bytesVerified),
+                        formatElapsed(lastOutcome.testSummary.elapsedMs),
+                      )
                     : lastOutcome.error}
               </span>
             </div>
@@ -497,7 +510,7 @@ export function OperationCenter({
             variant="ghost"
             size="icon-xs"
             onClick={onDismissOutcome}
-            aria-label="Dismiss notification"
+            aria-label={t.dismissNotificationAria}
           >
             <X />
           </Button>

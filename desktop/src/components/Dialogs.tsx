@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/primitives";
 import { pickFilesOrFolders, pickFolderDestination, pickSaveArchivePath } from "@/lib/tauri";
 import { basename, dirname } from "@/lib/format";
+import { type Locale, useI18n } from "@/lib/i18n";
 import type {
   ArchiveFormat,
   CompressionLevel,
@@ -72,6 +73,7 @@ export function CreateArchiveDialog({
   onOpenChange,
   onConfirm,
 }: CreateArchiveDialogProps) {
+  const { t } = useI18n();
   const [inputs, setInputs] = useState<string[]>(initialInputs);
   const [format, setFormat] = useState<ArchiveFormat>("zip");
   const [level, setLevel] = useState<CompressionLevel>("normal");
@@ -132,15 +134,15 @@ export function CreateArchiveDialog({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (inputs.length === 0) {
-      setErr("Add at least one file or folder to compress.");
+      setErr(t.errAddOneInput);
       return;
     }
     if (!outputPath.trim()) {
-      setErr("Choose an output archive path.");
+      setErr(t.errChooseOutput);
       return;
     }
     if (encrypt && !password.trim()) {
-      setErr("Enter an AES-256 encryption password or turn encryption off.");
+      setErr(t.errEnterAesPassword);
       return;
     }
     onConfirm({
@@ -159,31 +161,31 @@ export function CreateArchiveDialog({
       <DialogContent wide>
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Create archive</DialogTitle>
+            <DialogTitle>{t.createArchive}</DialogTitle>
             <DialogDescription>
-              Compress files and folders with multi-threaded workers and optional AES-256 encryption.
+              {t.createDialogDesc}
             </DialogDescription>
           </DialogHeader>
 
           <FieldGroup className="mt-4">
             <Field>
               <div className="flex items-center justify-between">
-                <FieldLabel>Source files & folders ({inputs.length})</FieldLabel>
+                <FieldLabel>{t.sourceFilesFolders(inputs.length)}</FieldLabel>
                 <div className="flex items-center gap-1.5">
                   <Button type="button" size="xs" variant="outline" onClick={() => addItems(false)}>
                     <Plus data-icon="inline-start" />
-                    Add files
+                    {t.addFiles}
                   </Button>
                   <Button type="button" size="xs" variant="outline" onClick={() => addItems(true)}>
                     <FolderPlus data-icon="inline-start" />
-                    Add folders
+                    {t.addFolders}
                   </Button>
                 </div>
               </div>
               <div className="max-h-28 overflow-y-auto rounded-[var(--rr-r-8)] border border-[var(--rr-line)] bg-[var(--rr-wash)] p-1.5">
                 {inputs.length === 0 ? (
                   <p className="px-2 py-2 text-[12px] text-[var(--rr-text-subtle)]">
-                    No inputs selected yet.
+                    {t.noInputsYet}
                   </p>
                 ) : (
                   inputs.map((item) => (
@@ -195,7 +197,7 @@ export function CreateArchiveDialog({
                       <button
                         type="button"
                         onClick={() => setInputs((p) => p.filter((x) => x !== item))}
-                        aria-label={`Remove ${basename(item)}`}
+                        aria-label={t.removeItemAria(basename(item))}
                         className="shrink-0 cursor-pointer text-[var(--rr-text-subtle)] hover:text-[var(--rr-danger)]"
                       >
                         <Trash2 className="size-3.5" />
@@ -208,9 +210,9 @@ export function CreateArchiveDialog({
 
             <div className="grid grid-cols-2 gap-3">
               <Field>
-                <FieldLabel htmlFor="create-format">Archive format</FieldLabel>
+                <FieldLabel htmlFor="create-format">{t.archiveFormat}</FieldLabel>
                 <Select value={format} onValueChange={(v) => handleFormatChange(v as ArchiveFormat)}>
-                  <SelectTrigger id="create-format" aria-label="Archive format">
+                  <SelectTrigger id="create-format" aria-label={t.archiveFormat}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -227,17 +229,17 @@ export function CreateArchiveDialog({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="create-level">Compression level</FieldLabel>
+                <FieldLabel htmlFor="create-level">{t.compressionLevel}</FieldLabel>
                 <Select value={level} onValueChange={(v) => setLevel(v as CompressionLevel)}>
-                  <SelectTrigger id="create-level" aria-label="Compression level">
+                  <SelectTrigger id="create-level" aria-label={t.compressionLevel}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value="store">Store (fastest, 0%)</SelectItem>
-                      <SelectItem value="fast">Fast</SelectItem>
-                      <SelectItem value="normal">Normal</SelectItem>
-                      <SelectItem value="maximum">Maximum</SelectItem>
+                      <SelectItem value="store">{t.levelStore}</SelectItem>
+                      <SelectItem value="fast">{t.levelFast}</SelectItem>
+                      <SelectItem value="normal">{t.levelNormal}</SelectItem>
+                      <SelectItem value="maximum">{t.levelMaximum}</SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -245,7 +247,7 @@ export function CreateArchiveDialog({
             </div>
 
             <Field>
-              <FieldLabel htmlFor="create-output">Destination archive</FieldLabel>
+              <FieldLabel htmlFor="create-output">{t.destinationArchive}</FieldLabel>
               <div className="flex gap-2">
                 <Input
                   id="create-output"
@@ -254,7 +256,7 @@ export function CreateArchiveDialog({
                   placeholder="C:\Users\...\archive.zip"
                 />
                 <Button type="button" variant="outline" onClick={browseOutput}>
-                  Browse…
+                  {t.browseEllipsis}
                 </Button>
               </div>
             </Field>
@@ -264,22 +266,22 @@ export function CreateArchiveDialog({
                 <div className="flex flex-col">
                   <FieldLabel className="flex items-center gap-1.5">
                     <Lock className="size-3.5 text-[var(--rr-text-muted)]" />
-                    AES-256 encryption
+                    {t.aesEncryption}
                   </FieldLabel>
                   <FieldDescription>
-                    {supportsAes ? "Encrypt archive entries" : "Available for ZIP and 7Z"}
+                    {supportsAes ? t.encryptEntriesDesc : t.encryptAvailDesc}
                   </FieldDescription>
                 </div>
                 <Switch
                   checked={encrypt}
                   disabled={!supportsAes}
                   onCheckedChange={setEncrypt}
-                  aria-label="Enable AES-256 encryption"
+                  aria-label={t.enableAesAria}
                 />
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="threads-input">Worker threads</FieldLabel>
+                <FieldLabel htmlFor="threads-input">{t.workerThreads}</FieldLabel>
                 <Input
                   id="threads-input"
                   type="number"
@@ -287,20 +289,20 @@ export function CreateArchiveDialog({
                   max={64}
                   value={threads}
                   onChange={(e) => setThreads(e.target.value)}
-                  placeholder="0 = Auto"
+                  placeholder={t.threadsPlaceholder}
                 />
               </Field>
             </div>
 
             {encrypt && supportsAes ? (
               <Field>
-                <FieldLabel htmlFor="create-password">Encryption password</FieldLabel>
+                <FieldLabel htmlFor="create-password">{t.encryptionPassword}</FieldLabel>
                 <Input
                   id="create-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter strong password"
+                  placeholder={t.strongPasswordPlaceholder}
                   autoFocus
                 />
               </Field>
@@ -316,9 +318,9 @@ export function CreateArchiveDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t.cancel}
             </Button>
-            <Button type="submit">Create archive</Button>
+            <Button type="submit">{t.createArchive}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -343,6 +345,7 @@ export function ExtractDialog({
   onOpenChange,
   onConfirm,
 }: ExtractDialogProps) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<"to_folder" | "here" | "custom">("custom");
   const [customDir, setCustomDir] = useState<string>(dirname(archivePath));
   const [overwrite, setOverwrite] = useState(true);
@@ -356,7 +359,7 @@ export function ExtractDialog({
   }, [open, archivePath]);
 
   const browse = async () => {
-    const dir = await pickFolderDestination("Extract files to");
+    const dir = await pickFolderDestination(t.extractFilesToTitle);
     if (dir) setCustomDir(dir);
   };
 
@@ -377,26 +380,26 @@ export function ExtractDialog({
       <DialogContent>
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Extract archive</DialogTitle>
+            <DialogTitle>{t.extractDialogTitle}</DialogTitle>
             <DialogDescription>
               {selectedCount > 0
-                ? `Extracting ${selectedCount} selected item(s) with Zip-Slip path sanitization.`
-                : `Extracting all files from ${basename(archivePath)}.`}
+                ? t.extractSelectedDesc(selectedCount)
+                : t.extractAllDesc(basename(archivePath))}
             </DialogDescription>
           </DialogHeader>
 
           <FieldGroup className="mt-4">
             <Field>
-              <FieldLabel htmlFor="extract-mode">Extraction mode</FieldLabel>
+              <FieldLabel htmlFor="extract-mode">{t.extractionMode}</FieldLabel>
               <Select value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
-                <SelectTrigger id="extract-mode" aria-label="Extraction mode">
+                <SelectTrigger id="extract-mode" aria-label={t.extractionMode}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="custom">Extract to custom path</SelectItem>
-                    <SelectItem value="to_folder">Extract to archive folder</SelectItem>
-                    <SelectItem value="here">Extract here (beside archive)</SelectItem>
+                    <SelectItem value="custom">{t.modeCustom}</SelectItem>
+                    <SelectItem value="to_folder">{t.modeToFolder}</SelectItem>
+                    <SelectItem value="here">{t.modeHere}</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -404,7 +407,7 @@ export function ExtractDialog({
 
             {mode === "custom" ? (
               <Field>
-                <FieldLabel htmlFor="extract-dir">Destination folder</FieldLabel>
+                <FieldLabel htmlFor="extract-dir">{t.destinationFolder}</FieldLabel>
                 <div className="flex gap-2">
                   <Input
                     id="extract-dir"
@@ -412,34 +415,34 @@ export function ExtractDialog({
                     onChange={(e) => setCustomDir(e.target.value)}
                   />
                   <Button type="button" variant="outline" onClick={browse}>
-                    Browse…
+                    {t.browseEllipsis}
                   </Button>
                 </div>
               </Field>
             ) : null}
 
             <Field>
-              <FieldLabel htmlFor="extract-pw">Password (if encrypted)</FieldLabel>
+              <FieldLabel htmlFor="extract-pw">{t.passwordIfEncrypted}</FieldLabel>
               <Input
                 id="extract-pw"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Leave blank if unencrypted"
+                placeholder={t.leaveBlankPlaceholder}
               />
             </Field>
 
             <Field orientation="horizontal">
-              <FieldLabel>Overwrite existing files</FieldLabel>
+              <FieldLabel>{t.overwriteExisting}</FieldLabel>
               <Switch checked={overwrite} onCheckedChange={setOverwrite} />
             </Field>
           </FieldGroup>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t.cancel}
             </Button>
-            <Button type="submit">Extract files</Button>
+            <Button type="submit">{t.extractFiles}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -464,6 +467,7 @@ export function PasswordDialog({
   onOpenChange,
   onSubmit,
 }: PasswordDialogProps) {
+  const { t } = useI18n();
   const [pw, setPw] = useState("");
 
   useEffect(() => {
@@ -480,15 +484,15 @@ export function PasswordDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Password required</DialogTitle>
+            <DialogTitle>{t.passwordRequiredTitle}</DialogTitle>
             <DialogDescription>
-              Enter the password for {archiveName} to decrypt its contents.
+              {t.passwordRequiredDesc(archiveName)}
             </DialogDescription>
           </DialogHeader>
 
           <FieldGroup className="mt-4">
             <Field>
-              <FieldLabel htmlFor="archive-pw-prompt">Password</FieldLabel>
+              <FieldLabel htmlFor="archive-pw-prompt">{t.password}</FieldLabel>
               <Input
                 id="archive-pw-prompt"
                 type="password"
@@ -508,9 +512,9 @@ export function PasswordDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t.cancel}
             </Button>
-            <Button type="submit">Unlock archive</Button>
+            <Button type="submit">{t.unlockArchive}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -555,6 +559,7 @@ export function SettingsDialog({
   onCheckUpdate,
   onInstallUpdate,
 }: SettingsDialogProps) {
+  const { locale, setLocale, t } = useI18n();
   const [savingCtx, setSavingCtx] = useState(false);
   const [ctxErr, setCtxErr] = useState<string | null>(null);
 
@@ -574,41 +579,56 @@ export function SettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent wide>
         <DialogHeader>
-          <DialogTitle>Settings</DialogTitle>
+          <DialogTitle>{t.settings}</DialogTitle>
           <DialogDescription>
-            Customize appearance, row density, and Windows Explorer shell integration.
+            {t.settingsDesc}
           </DialogDescription>
         </DialogHeader>
 
         <FieldGroup className="mt-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <Field>
-              <FieldLabel htmlFor="settings-theme">Color theme</FieldLabel>
+              <FieldLabel htmlFor="settings-theme">{t.colorTheme}</FieldLabel>
               <Select value={theme} onValueChange={(v) => onThemeChange(v as ThemeMode)}>
-                <SelectTrigger id="settings-theme" aria-label="Color theme">
+                <SelectTrigger id="settings-theme" aria-label={t.colorTheme}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="light">Light (Fluent)</SelectItem>
-                    <SelectItem value="dark">Dark (Near-black)</SelectItem>
-                    <SelectItem value="gray">Soft gray (Classic dark)</SelectItem>
+                    <SelectItem value="light">{t.themeOptionLight}</SelectItem>
+                    <SelectItem value="dark">{t.themeOptionDark}</SelectItem>
+                    <SelectItem value="gray">{t.themeOptionGray}</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="settings-density">List density</FieldLabel>
+              <FieldLabel htmlFor="settings-density">{t.listDensity}</FieldLabel>
               <Select value={density} onValueChange={(v) => onDensityChange(v as DensityMode)}>
-                <SelectTrigger id="settings-density" aria-label="List density">
+                <SelectTrigger id="settings-density" aria-label={t.listDensity}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="compact">Compact (24 px)</SelectItem>
-                    <SelectItem value="standard">Standard (32 px)</SelectItem>
-                    <SelectItem value="comfortable">Comfortable (40 px)</SelectItem>
+                    <SelectItem value="compact">{t.densityCompact}</SelectItem>
+                    <SelectItem value="standard">{t.densityStandard}</SelectItem>
+                    <SelectItem value="comfortable">{t.densityComfortable}</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="settings-language">{t.languageLabel}</FieldLabel>
+              <Select value={locale} onValueChange={(v) => setLocale(v as Locale)}>
+                <SelectTrigger id="settings-language" aria-label={t.languageLabel}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="pt-BR">{t.langPtBr}</SelectItem>
+                    <SelectItem value="en">{t.langEn}</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -619,16 +639,16 @@ export function SettingsDialog({
 
           <Field orientation="horizontal">
             <div className="flex flex-col pr-4">
-              <FieldLabel>Windows Explorer context menu</FieldLabel>
+              <FieldLabel>{t.contextMenuTitle}</FieldLabel>
               <FieldDescription>
-                Adds "Compress with RustyRAR" and "Extract Here" to right-click menus under current user (HKCU, reversible, no admin required).
+                {t.contextMenuDesc}
               </FieldDescription>
             </div>
             <Switch
               checked={contextMenuStatus.enabled}
               disabled={!contextMenuStatus.supported || savingCtx}
               onCheckedChange={handleCtxToggle}
-              aria-label="Enable Windows Explorer context menu"
+              aria-label={t.enableContextMenuAria}
             />
           </Field>
 
@@ -645,15 +665,15 @@ export function SettingsDialog({
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col gap-0.5">
-                <span className="text-[13px] font-medium text-foreground">Updates</span>
+                <span className="text-[13px] font-medium text-foreground">{t.updatesTitle}</span>
                 <span className="text-[12px] text-[var(--rr-text-subtle)]">
                   {checkingUpdate
-                    ? "Checking GitHub Releases for updates…"
+                    ? t.checkingUpdates
                     : updateInfo?.updateAvailable
-                      ? `New version available: v${updateInfo.latestVersion} (installed: v${appVersion})`
+                      ? t.newVersionAvailable(updateInfo.latestVersion, appVersion)
                       : updateInfo
-                        ? `You are up to date (v${appVersion})`
-                        : `Current version: v${appVersion}`}
+                        ? t.upToDate(appVersion)
+                        : t.currentVersion(appVersion)}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -663,7 +683,7 @@ export function SettingsDialog({
                   disabled={checkingUpdate || installingUpdate}
                   onClick={() => void onCheckUpdate()}
                 >
-                  {checkingUpdate ? "Checking…" : "Check now"}
+                  {checkingUpdate ? t.checking : t.checkNow}
                 </Button>
                 {updateInfo?.updateAvailable && updateInfo.installerUrl && updateInfo.installerName ? (
                   <Button
@@ -671,7 +691,7 @@ export function SettingsDialog({
                     disabled={installingUpdate}
                     onClick={() => void onInstallUpdate()}
                   >
-                    {installingUpdate ? "Updating…" : "Update now"}
+                    {installingUpdate ? t.updating : t.updateNow}
                   </Button>
                 ) : null}
               </div>
@@ -695,9 +715,9 @@ export function SettingsDialog({
 
           <div className="flex items-center justify-between gap-4 text-[12px]">
             <div className="flex flex-col gap-0.5">
-              <span className="font-medium text-foreground">About RustyRAR</span>
+              <span className="font-medium text-foreground">{t.aboutTitle}</span>
               <span className="text-[var(--rr-text-subtle)]">
-                Version {appVersion}, by Sujalx7
+                {t.aboutSubtitle(appVersion)}
               </span>
             </div>
             <a
@@ -713,7 +733,7 @@ export function SettingsDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Done
+            {t.done}
           </Button>
         </DialogFooter>
       </DialogContent>
