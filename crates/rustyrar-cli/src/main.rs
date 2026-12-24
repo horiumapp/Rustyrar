@@ -242,6 +242,7 @@ fn run(cli: Cli, cancel: &CancelToken) -> Result<(), Box<dyn std::error::Error>>
                 password,
                 selected_entries: entries,
                 overwrite,
+                overwrite_policy: None,
             };
             let summary = extract_archive(&opts, threads, &tracker, cancel)?;
             eprintln!();
