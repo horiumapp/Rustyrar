@@ -11,14 +11,16 @@ use thiserror::Error;
 pub use detect::{archive_folder_stem, detect_by_extension, detect_format};
 pub use model::{
     ArchiveEntry, ArchiveFormat, ArchiveListing, CompressionLevel, CreateOptions, ExtractOptions,
-    ExtractTarget, OperationSummary, PreviewContent, TestSummary,
+    ExtractTarget, OperationSummary, OverwritePolicy, PreviewContent, TestSummary,
 };
 pub use ops::{
     create_archive, extract_archive, list_archive, preview_entry, resolve_extract_destination,
     test_archive,
 };
 pub use progress::{CancelToken, ProgressEvent, ProgressTracker};
-pub use security::{normalize_archive_entry_path, sanitize_extract_path};
+pub use security::{
+    check_zip_bomb, normalize_archive_entry_path, resolve_output_conflict, sanitize_extract_path,
+};
 
 #[derive(Debug, Error)]
 pub enum RustyRarError {
@@ -39,6 +41,13 @@ pub enum RustyRarError {
 
     #[error("unsafe path blocked (Zip-Slip protection) for entry '{entry}': {reason}")]
     UnsafePath { entry: String, reason: String },
+
+    #[error("zip bomb protection triggered ({expanded_bytes} bytes from {compressed_bytes} bytes): {reason}")]
+    ZipBomb {
+        expanded_bytes: u64,
+        compressed_bytes: u64,
+        reason: String,
+    },
 
     #[error("password required to open or extract this archive")]
     PasswordRequired,

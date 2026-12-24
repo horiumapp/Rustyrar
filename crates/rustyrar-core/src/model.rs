@@ -174,6 +174,17 @@ pub struct CreateOptions {
     pub threads: usize,
 }
 
+/// Conflict resolution policy when an output file already exists on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OverwritePolicy {
+    #[default]
+    Overwrite,
+    Skip,
+    Rename,
+    Fail,
+}
+
 /// Options for extracting an archive.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -184,6 +195,18 @@ pub struct ExtractOptions {
     /// Optional subset of normalized archive entry paths; empty means extract all.
     pub selected_entries: Vec<String>,
     pub overwrite: bool,
+    #[serde(default)]
+    pub overwrite_policy: Option<OverwritePolicy>,
+}
+
+impl ExtractOptions {
+    pub fn effective_overwrite_policy(&self) -> OverwritePolicy {
+        self.overwrite_policy.unwrap_or(if self.overwrite {
+            OverwritePolicy::Overwrite
+        } else {
+            OverwritePolicy::Fail
+        })
+    }
 }
 
 /// Result summary after an extraction or creation operation.

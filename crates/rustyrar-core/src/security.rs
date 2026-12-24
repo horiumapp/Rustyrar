@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::model::OverwritePolicy;
 use crate::RustyRarError;
 
 /// Sanitize an untrusted archive entry path and resolve it safely inside `dest_root`.
@@ -154,6 +155,67 @@ pub fn verify_contained_path(
     Ok(())
 }
 
+/// Resolve destination file conflict according to `OverwritePolicy`.
+/// Returns `Ok(None)` when the entry should be skipped.
+pub fn resolve_output_conflict(
+    path: &Path,
+    policy: OverwritePolicy,
+) -> Result<Option<PathBuf>, RustyRarError> {
+    if !path.exists() || policy == OverwritePolicy::Overwrite {
+        return Ok(Some(path.to_path_buf()));
+    }
+    match policy {
+        OverwritePolicy::Overwrite => Ok(Some(path.to_path_buf())),
+        OverwritePolicy::Skip => Ok(None),
+        OverwritePolicy::Fail => Err(RustyRarError::AlreadyExists(path.display().to_string())),
+        OverwritePolicy::Rename => {
+            let parent = path.parent().unwrap_or_else(|| Path::new(""));
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("file");
+            let ext = path.extension().and_then(|e| e.to_str());
+            for n in 1u32..=10_000 {
+                let candidate_name = match ext {
+                    Some(e) if !e.is_empty() => format!("{stem} ({n}).{e}"),
+                    _ => format!("{stem} ({n})"),
+                };
+                let candidate = parent.join(candidate_name);
+                if !candidate.exists() {
+                    return Ok(Some(candidate));
+                }
+            }
+            Err(RustyRarError::AlreadyExists(path.display().to_string()))
+        }
+    }
+}
+
+/// Guard against extreme decompression ratios or absurd uncompressed totals (Zip Bomb).
+pub fn check_zip_bomb(uncompressed_bytes: u64, compressed_bytes: u64) -> Result<(), RustyRarError> {
+    const MAX_UNCOMPRESSED_BYTES: u64 = 100 * 1024 * 1024 * 1024; // 100 GiB
+    const RATIO_CHECK_MIN_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB
+    const MAX_SAFE_RATIO: u64 = 200;
+
+    if uncompressed_bytes > MAX_UNCOMPRESSED_BYTES {
+        return Err(RustyRarError::ZipBomb {
+            expanded_bytes: uncompressed_bytes,
+            compressed_bytes,
+            reason: "uncompressed total exceeds 100 GiB safety limit".to_owned(),
+        });
+    }
+    if uncompressed_bytes > RATIO_CHECK_MIN_BYTES && compressed_bytes > 0 {
+        let ratio = uncompressed_bytes / compressed_bytes;
+        if ratio > MAX_SAFE_RATIO {
+            return Err(RustyRarError::ZipBomb {
+                expanded_bytes: uncompressed_bytes,
+                compressed_bytes,
+                reason: format!("compression ratio {ratio}:1 exceeds 200:1 safety limit"),
+            });
+        }
+    }
+    Ok(())
+}
+
 fn is_windows_reserved_name(segment: &str) -> bool {
     let stem = segment.split('.').next().unwrap_or(segment);
     let upper = stem.to_ascii_uppercase();
@@ -219,5 +281,34 @@ mod tests {
 
         let win_sep = sanitize_extract_path(dir.path(), "docs\\readme.md").unwrap();
         assert!(win_sep.ends_with(Path::new("docs").join("readme.md")));
+    }
+
+    #[test]
+    fn resolve_output_conflict_handles_all_policies() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("sample.txt");
+        fs::write(&file, b"existing").unwrap();
+
+        assert_eq!(
+            resolve_output_conflict(&file, OverwritePolicy::Overwrite).unwrap(),
+            Some(file.clone())
+        );
+        assert_eq!(
+            resolve_output_conflict(&file, OverwritePolicy::Skip).unwrap(),
+            None
+        );
+        assert!(resolve_output_conflict(&file, OverwritePolicy::Fail).is_err());
+
+        let renamed = resolve_output_conflict(&file, OverwritePolicy::Rename)
+            .unwrap()
+            .unwrap();
+        assert!(renamed.ends_with("sample (1).txt"));
+    }
+
+    #[test]
+    fn zip_bomb_guard_blocks_extreme_expansion() {
+        assert!(check_zip_bomb(50 * 1024 * 1024, 100_000).is_ok());
+        assert!(check_zip_bomb(2 * 1024 * 1024 * 1024, 1024 * 1024).is_err());
+        assert!(check_zip_bomb(120 * 1024 * 1024 * 1024, 10 * 1024 * 1024 * 1024).is_err());
     }
 }

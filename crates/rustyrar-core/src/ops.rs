@@ -62,6 +62,7 @@ pub fn extract_archive(
     let format = detect_format(&opts.archive_path)?;
     let dest_dir = resolve_extract_destination(&opts.archive_path, &opts.target);
     let pw = opts.password.as_deref().filter(|s| !s.is_empty());
+    let policy = opts.effective_overwrite_policy();
 
     let result = match format {
         ArchiveFormat::Zip => zip_fmt::extract_zip(
@@ -69,7 +70,7 @@ pub fn extract_archive(
             &dest_dir,
             pw,
             &opts.selected_entries,
-            opts.overwrite,
+            policy,
             threads,
             tracker,
             cancel,
@@ -79,7 +80,7 @@ pub fn extract_archive(
             &dest_dir,
             pw,
             &opts.selected_entries,
-            opts.overwrite,
+            policy,
             tracker,
             cancel,
         ),
@@ -88,7 +89,7 @@ pub fn extract_archive(
             &dest_dir,
             pw,
             &opts.selected_entries,
-            opts.overwrite,
+            policy,
             tracker,
             cancel,
         ),
@@ -98,7 +99,7 @@ pub fn extract_archive(
                 &dest_dir,
                 format,
                 &opts.selected_entries,
-                opts.overwrite,
+                policy,
                 tracker,
                 cancel,
             )
@@ -106,7 +107,7 @@ pub fn extract_archive(
         ArchiveFormat::Zst => zstd_fmt::extract_zst(
             &opts.archive_path,
             &dest_dir,
-            opts.overwrite,
+            policy,
             tracker,
             cancel,
         ),
