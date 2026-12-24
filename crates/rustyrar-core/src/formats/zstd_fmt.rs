@@ -5,11 +5,12 @@ use tar::Builder;
 
 use crate::formats::{build_listing, collect_input_items, make_entry, tar_fmt::write_tar_items};
 use crate::model::{
-    ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, PreviewContent, TestSummary,
+    ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, OverwritePolicy,
+    PreviewContent, TestSummary,
 };
 use crate::preview::{build_preview, max_preview_bytes_for_entry};
 use crate::progress::{CancelToken, ProgressTracker, TrackedReader, TrackedWriter};
-use crate::security::sanitize_extract_path;
+use crate::security::{resolve_output_conflict, sanitize_extract_path};
 use crate::RustyRarError;
 
 pub fn list_zst(path: &Path) -> Result<ArchiveListing, RustyRarError> {
@@ -113,7 +114,7 @@ pub fn create_zst(
 pub fn extract_zst(
     archive_path: &Path,
     dest_dir: &Path,
-    overwrite: bool,
+    policy: OverwritePolicy,
     tracker: &ProgressTracker,
     cancel: &CancelToken,
 ) -> Result<OperationSummary, RustyRarError> {
@@ -122,9 +123,18 @@ pub fn extract_zst(
 
     let out_name = zst_inner_name(archive_path);
     let target = sanitize_extract_path(dest_dir, &out_name)?;
-    if target.exists() && !overwrite {
-        return Err(RustyRarError::AlreadyExists(target.display().to_string()));
-    }
+    let Some(target) = resolve_output_conflict(&target, policy)? else {
+        tracker.finish();
+        let snap = tracker.snapshot();
+        return Ok(OperationSummary {
+            output_path: dest_dir.to_path_buf(),
+            format: ArchiveFormat::Zst,
+            files_processed: 0,
+            bytes_processed: 0,
+            elapsed_ms: snap.elapsed_ms,
+            average_speed_mb_s: snap.speed_mb_s,
+        });
+    };
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }

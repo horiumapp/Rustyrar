@@ -8,12 +8,14 @@ use tar::{Archive, Builder, EntryType};
 
 use crate::formats::{build_listing, collect_input_items, format_unix_timestamp, make_entry, matches_selection};
 use crate::model::{
-    ArchiveEntry, ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, PreviewContent,
-    TestSummary,
+    ArchiveEntry, ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, OverwritePolicy,
+    PreviewContent, TestSummary,
 };
 use crate::preview::{build_preview, max_preview_bytes_for_entry};
 use crate::progress::{CancelToken, ProgressTracker, TrackedReader, TrackedWriter};
-use crate::security::{normalize_archive_entry_path, sanitize_extract_path};
+use crate::security::{
+    normalize_archive_entry_path, resolve_output_conflict, sanitize_extract_path,
+};
 use crate::RustyRarError;
 
 pub fn list_tar(path: &Path, format: ArchiveFormat) -> Result<ArchiveListing, RustyRarError> {
@@ -187,7 +189,7 @@ pub fn extract_tar(
     dest_dir: &Path,
     format: ArchiveFormat,
     selected: &[String],
-    overwrite: bool,
+    policy: OverwritePolicy,
     tracker: &ProgressTracker,
     cancel: &CancelToken,
 ) -> Result<OperationSummary, RustyRarError> {
@@ -198,9 +200,18 @@ pub fn extract_tar(
         ArchiveFormat::Gz => {
             let out_name = gzip_inner_name(archive_path);
             let target = sanitize_extract_path(dest_dir, &out_name)?;
-            if target.exists() && !overwrite {
-                return Err(RustyRarError::AlreadyExists(target.display().to_string()));
-            }
+            let Some(target) = resolve_output_conflict(&target, policy)? else {
+                tracker.finish();
+                let snap = tracker.snapshot();
+                return Ok(OperationSummary {
+                    output_path: dest_dir.to_path_buf(),
+                    format,
+                    files_processed: 0,
+                    bytes_processed: 0,
+                    elapsed_ms: snap.elapsed_ms,
+                    average_speed_mb_s: snap.speed_mb_s,
+                });
+            };
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
@@ -227,7 +238,7 @@ pub fn extract_tar(
             dest_dir,
             format,
             selected,
-            overwrite,
+            policy,
             tracker,
             cancel,
         ),
@@ -236,13 +247,13 @@ pub fn extract_tar(
             dest_dir,
             format,
             selected,
-            overwrite,
+            policy,
             tracker,
             cancel,
         ),
         ArchiveFormat::TarZst => {
             let dec = zstd::stream::read::Decoder::new(BufReader::new(File::open(archive_path)?))?;
-            extract_tar_stream(dec, dest_dir, format, selected, overwrite, tracker, cancel)
+            extract_tar_stream(dec, dest_dir, format, selected, policy, tracker, cancel)
         }
         _ => Err(RustyRarError::UnsupportedFormat(
             archive_path.display().to_string(),
@@ -255,7 +266,7 @@ fn extract_tar_stream<R: Read>(
     dest_dir: &Path,
     format: ArchiveFormat,
     selected: &[String],
-    overwrite: bool,
+    policy: OverwritePolicy,
     tracker: &ProgressTracker,
     cancel: &CancelToken,
 ) -> Result<OperationSummary, RustyRarError> {
@@ -299,9 +310,9 @@ fn extract_tar_stream<R: Read>(
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
-        if target.exists() && !overwrite {
-            return Err(RustyRarError::AlreadyExists(target.display().to_string()));
-        }
+        let Some(target) = resolve_output_conflict(&target, policy)? else {
+            continue;
+        };
 
         let mut writer = TrackedWriter::new(BufWriter::new(File::create(&target)?), tracker, cancel);
         io::copy(&mut entry, &mut writer)?;

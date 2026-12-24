@@ -4,10 +4,14 @@ use std::path::Path;
 use unrar::Archive;
 
 use crate::formats::{build_listing, make_entry, matches_selection};
-use crate::model::{ArchiveFormat, ArchiveListing, OperationSummary, PreviewContent, TestSummary};
+use crate::model::{
+    ArchiveFormat, ArchiveListing, OperationSummary, OverwritePolicy, PreviewContent, TestSummary,
+};
 use crate::preview::build_preview;
 use crate::progress::{CancelToken, ProgressTracker};
-use crate::security::{normalize_archive_entry_path, sanitize_extract_path};
+use crate::security::{
+    check_zip_bomb, normalize_archive_entry_path, resolve_output_conflict, sanitize_extract_path,
+};
 use crate::RustyRarError;
 
 pub fn list_rar(path: &Path, password: Option<&str>) -> Result<ArchiveListing, RustyRarError> {
@@ -48,15 +52,17 @@ pub fn extract_rar(
     dest_dir: &Path,
     password: Option<&str>,
     selected: &[String],
-    overwrite: bool,
+    policy: OverwritePolicy,
     tracker: &ProgressTracker,
     cancel: &CancelToken,
 ) -> Result<OperationSummary, RustyRarError> {
     cancel.check()?;
     fs::create_dir_all(dest_dir)?;
 
+    let archive_size = fs::metadata(archive_path)?.len();
     // Quick pass for totals when unencrypted headers are readable
     if let Ok(listing) = list_rar(archive_path, password) {
+        check_zip_bomb(listing.total_uncompressed, archive_size)?;
         tracker.set_totals(listing.entry_count as u64, listing.total_uncompressed);
     }
 
@@ -96,9 +102,10 @@ pub fn extract_rar(
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
-        if target.exists() && !overwrite {
-            return Err(RustyRarError::AlreadyExists(target.display().to_string()));
-        }
+        let Some(target) = resolve_output_conflict(&target, policy)? else {
+            cursor = header.skip().map_err(map_rar_error)?;
+            continue;
+        };
 
         let (data, next) = header.read().map_err(map_rar_error)?;
         let mut out = BufWriter::new(File::create(&target)?);

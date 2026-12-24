@@ -8,11 +8,14 @@ use std::path::Path;
 
 use crate::formats::{build_listing, collect_input_items, make_entry, matches_selection};
 use crate::model::{
-    ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, PreviewContent, TestSummary,
+    ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, OverwritePolicy,
+    PreviewContent, TestSummary,
 };
 use crate::preview::{build_preview, max_preview_bytes_for_entry};
 use crate::progress::{CancelToken, ProgressTracker, TrackedReader, TrackedWriter};
-use crate::security::{normalize_archive_entry_path, sanitize_extract_path};
+use crate::security::{
+    check_zip_bomb, normalize_archive_entry_path, resolve_output_conflict, sanitize_extract_path,
+};
 use crate::RustyRarError;
 
 pub fn list_7z(path: &Path, password: Option<&str>) -> Result<ArchiveListing, RustyRarError> {
@@ -124,13 +127,14 @@ pub fn extract_7z(
     dest_dir: &Path,
     password: Option<&str>,
     selected: &[String],
-    overwrite: bool,
+    policy: OverwritePolicy,
     tracker: &ProgressTracker,
     cancel: &CancelToken,
 ) -> Result<OperationSummary, RustyRarError> {
     cancel.check()?;
     fs::create_dir_all(dest_dir)?;
 
+    let archive_size = fs::metadata(archive_path)?.len();
     let pw = password.map(Password::from).unwrap_or_else(Password::empty);
     let mut reader =
         SevenZReader::open(archive_path, pw).map_err(|e| map_7z_error(e, password.is_some()))?;
@@ -142,6 +146,7 @@ pub fn extract_7z(
         .filter(|f| !f.is_directory())
         .count() as u64;
     let total_bytes: u64 = reader.archive().files.iter().map(|f| f.size).sum();
+    check_zip_bomb(total_bytes, archive_size)?;
     tracker.set_totals(total_files, total_bytes);
 
     let dest_owned = dest_dir.to_path_buf();
@@ -174,12 +179,12 @@ pub fn extract_7z(
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
-            if target.exists() && !overwrite {
-                return Err(sevenz_rust::Error::other(format!(
-                    "target exists: {}",
-                    target.display()
-                )));
-            }
+            let Some(target) = resolve_output_conflict(&target, policy)
+                .map_err(|e| sevenz_rust::Error::other(e.to_string()))?
+            else {
+                io::copy(r, &mut io::sink())?;
+                return Ok(true);
+            };
 
             let mut writer =
                 TrackedWriter::new(BufWriter::new(File::create(&target)?), tracker, cancel);

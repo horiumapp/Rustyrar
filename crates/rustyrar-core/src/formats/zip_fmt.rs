@@ -1,17 +1,20 @@
 use rayon::prelude::*;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
 use zip::{AesMode, CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::formats::{build_listing, collect_input_items, make_entry, matches_selection};
 use crate::model::{
-    ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, PreviewContent, TestSummary,
+    ArchiveFormat, ArchiveListing, CompressionLevel, OperationSummary, OverwritePolicy,
+    PreviewContent, TestSummary,
 };
 use crate::preview::{build_preview, max_preview_bytes_for_entry};
 use crate::progress::{CancelToken, ProgressTracker, TrackedWriter};
-use crate::security::{normalize_archive_entry_path, sanitize_extract_path};
+use crate::security::{
+    check_zip_bomb, normalize_archive_entry_path, resolve_output_conflict, sanitize_extract_path,
+};
 use crate::RustyRarError;
 
 pub fn list_zip(path: &Path, password: Option<&str>) -> Result<ArchiveListing, RustyRarError> {
@@ -244,7 +247,7 @@ pub fn extract_zip(
     dest_dir: &Path,
     password: Option<&str>,
     selected: &[String],
-    overwrite: bool,
+    policy: OverwritePolicy,
     threads: usize,
     tracker: &ProgressTracker,
     cancel: &CancelToken,
@@ -252,8 +255,9 @@ pub fn extract_zip(
     cancel.check()?;
     fs::create_dir_all(dest_dir)?;
 
+    let archive_size = fs::metadata(archive_path)?.len();
     let mut index_archive = ZipArchive::new(BufReader::new(File::open(archive_path)?))?;
-    let mut file_indices: Vec<usize> = Vec::new();
+    let mut file_targets: Vec<(usize, PathBuf)> = Vec::new();
     let mut total_bytes = 0u64;
 
     for i in 0..index_archive.len() {
@@ -289,21 +293,21 @@ pub fn extract_zip(
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
-            if target.exists() && !overwrite {
-                return Err(RustyRarError::AlreadyExists(target.display().to_string()));
+            if let Some(resolved_target) = resolve_output_conflict(&target, policy)? {
+                total_bytes = total_bytes.saturating_add(size);
+                file_targets.push((i, resolved_target));
             }
-            total_bytes = total_bytes.saturating_add(size);
-            file_indices.push(i);
         }
     }
 
-    tracker.set_totals(file_indices.len() as u64, total_bytes);
+    check_zip_bomb(total_bytes, archive_size)?;
+    tracker.set_totals(file_targets.len() as u64, total_bytes);
 
     let pool = build_rayon_pool(threads)?;
     let pw_owned = password.map(str::to_owned);
 
     pool.install(|| {
-        file_indices
+        file_targets
             .par_chunks(16)
             .try_for_each(|chunk| -> Result<(), RustyRarError> {
                 let mut local_archive = ZipArchive::new(BufReader::with_capacity(
@@ -311,14 +315,14 @@ pub fn extract_zip(
                     File::open(archive_path)?,
                 ))?;
                 let mut copy_buf = vec![0u8; 1024 * 1024];
-                for &idx in chunk {
+                for (idx, target) in chunk {
                     cancel.check()?;
                     let mut entry = if let Some(pw) = pw_owned.as_deref() {
                         local_archive
-                            .by_index_decrypt(idx, pw.as_bytes())
+                            .by_index_decrypt(*idx, pw.as_bytes())
                             .map_err(map_zip_decrypt_error)?
                     } else {
-                        match local_archive.by_index(idx) {
+                        match local_archive.by_index(*idx) {
                             Ok(e) => e,
                             Err(zip::result::ZipError::UnsupportedArchive(_)) => {
                                 return Err(RustyRarError::PasswordRequired);
@@ -328,7 +332,6 @@ pub fn extract_zip(
                     };
 
                     let raw_name = entry.name()?.into_owned();
-                    let target = sanitize_extract_path(dest_dir, &raw_name)?;
                     tracker.set_current_file(&raw_name);
                     if let Some(parent) = target.parent() {
                         fs::create_dir_all(parent)?;
