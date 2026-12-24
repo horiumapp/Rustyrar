@@ -398,9 +398,52 @@ async fn prepare_drag_out_cmd(
     })?
 }
 
+fn enumerate_drives() -> Vec<DiskItem> {
+    let mut items = Vec::new();
+    #[cfg(windows)]
+    {
+        for letter in 'A'..='Z' {
+            let root = format!("{letter}:\\");
+            if Path::new(&root).exists() {
+                items.push(DiskItem {
+                    path: root,
+                    name: format!("({letter}:)"),
+                    is_dir: true,
+                    size: 0,
+                    is_archive: false,
+                    modified: None,
+                });
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        items.push(DiskItem {
+            path: "/".to_owned(),
+            name: "/".to_owned(),
+            is_dir: true,
+            size: 0,
+            is_archive: false,
+            modified: None,
+        });
+    }
+    items
+}
+
+#[tauri::command]
+fn list_drives_cmd() -> Vec<DiskItem> {
+    enumerate_drives()
+}
+
 #[tauri::command]
 fn get_quick_places_cmd() -> Vec<QuickPlace> {
     let mut places = Vec::new();
+    #[cfg(windows)]
+    places.push(QuickPlace {
+        id: "computer".to_owned(),
+        label: "This PC".to_owned(),
+        path: "__COMPUTER__".to_owned(),
+    });
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from);
@@ -433,6 +476,9 @@ fn get_quick_places_cmd() -> Vec<QuickPlace> {
 #[tauri::command]
 async fn list_disk_directory_cmd(path: String) -> Result<Vec<DiskItem>, CommandError> {
     tokio::task::spawn_blocking(move || {
+        if path == "__COMPUTER__" {
+            return Ok(enumerate_drives());
+        }
         let dir = PathBuf::from(&path);
         let mut items = Vec::new();
         let read_dir = fs::read_dir(&dir).map_err(RustyRarError::from)?;
@@ -686,6 +732,7 @@ pub fn run_with_action(
             set_job_paused_cmd,
             prepare_drag_out_cmd,
             get_quick_places_cmd,
+            list_drives_cmd,
             list_disk_directory_cmd,
             get_context_menu_status_cmd,
             set_context_menu_enabled_cmd,

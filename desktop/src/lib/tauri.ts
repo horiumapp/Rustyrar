@@ -99,6 +99,11 @@ export async function getQuickPlaces(): Promise<QuickPlace[]> {
   return invoke<QuickPlace[]>("get_quick_places_cmd");
 }
 
+export async function listDrives(): Promise<DiskItem[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<DiskItem[]>("list_drives_cmd");
+}
+
 export async function listDiskDirectory(path: string): Promise<DiskItem[]> {
   return invoke<DiskItem[]>("list_disk_directory_cmd", { path });
 }
