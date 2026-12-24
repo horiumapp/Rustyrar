@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TooltipProvider } from "@/components/ui/primitives";
 import { TitleBar } from "@/components/TitleBar";
 import { MenuBar, type FavoriteItem } from "@/components/MenuBar";
@@ -10,7 +10,9 @@ import {
   type SortDir,
   type SortField,
 } from "@/components/ArchiveTable";
-import { PreviewPane } from "@/components/PreviewPane";
+const PreviewPane = lazy(() =>
+  import("@/components/PreviewPane").then((m) => ({ default: m.PreviewPane })),
+);
 import { OperationCenter, type ActiveJobMeta } from "@/components/OperationCenter";
 import {
   ArchiveInfoDialog,
@@ -58,6 +60,7 @@ import type {
   DiskItem,
   ExtractTarget,
   JobFinishedPayload,
+  OverwritePolicy,
   PreviewContent,
   ProgressEvent,
   QuickPlace,
@@ -154,6 +157,7 @@ export function App() {
   const pendingActionRef = useRef<string | null>(null);
   const startupStartedRef = useRef(false);
   const activeArchiveRef = useRef<string | null>(null);
+  const listingCacheRef = useRef<Map<string, ArchiveListing>>(new Map());
 
   // Dialogs
   const [createOpen, setCreateOpen] = useState(false);
@@ -242,7 +246,16 @@ export function App() {
     async (path: string, password: string | null = null, recordHist = true) => {
       setBannerError(null);
       try {
-        const data = await listArchive(path, password);
+        const cached = !recordHist ? listingCacheRef.current.get(path) : undefined;
+        const data = cached ?? (await listArchive(path, password));
+        if (!cached) {
+          const cache = listingCacheRef.current;
+          cache.set(path, data);
+          if (cache.size > 12) {
+            const oldest = cache.keys().next().value;
+            if (oldest !== undefined) cache.delete(oldest);
+          }
+        }
         setListing(data);
         setArchiveSubPath("");
         setArchivePassword(password);
@@ -302,6 +315,7 @@ export function App() {
         setLastOutcome(payload);
         if (payload.ok && payload.summary && pendingActionRef.current === "open_created") {
           pendingActionRef.current = null;
+          listingCacheRef.current.delete(payload.summary.outputPath);
           openArchive(payload.summary.outputPath);
         } else if (!payload.ok && (payload.errorCode === "password_required" || payload.errorCode === "invalid_password")) {
           const pwArchive = activeArchiveRef.current;
@@ -625,7 +639,7 @@ export function App() {
 
   const runExtract = async (
     target: ExtractTarget,
-    overwrite = true,
+    overwritePolicy: OverwritePolicy | boolean = "overwrite",
     overridePassword: string | null = archivePassword,
     specificEntries?: string[],
     archivePathOverride?: string,
@@ -650,12 +664,19 @@ export function App() {
         sourcePath: archivePath,
         destinationLabel,
       });
+      const resolvedPolicy: OverwritePolicy =
+        typeof overwritePolicy === "boolean"
+          ? overwritePolicy
+            ? "overwrite"
+            : "skip"
+          : overwritePolicy;
       const jobId = await startExtract({
         archivePath,
         target,
         password: overridePassword,
         selectedEntries: selected,
-        overwrite,
+        overwrite: resolvedPolicy === "overwrite",
+        overwritePolicy: resolvedPolicy,
       });
       setActiveJobId(jobId);
     } catch (err) {
@@ -1118,6 +1139,7 @@ export function App() {
             <div className="flex min-h-0 flex-1 overflow-hidden">
               <ArchiveTable
                 mode={listing ? "archive" : diskPath ? "disk" : "empty"}
+                density={density}
                 archiveRows={visibleArchiveRows}
                 diskItems={visibleDiskItems}
                 selectedPaths={selectedPaths}
@@ -1168,21 +1190,23 @@ export function App() {
               />
 
               {listing && previewOpen ? (
-                <PreviewPane
-                  entry={previewEntry}
-                  preview={previewContent}
-                  loading={previewLoading}
-                  error={previewError}
-                  onClose={() => setPreviewOpen(false)}
-                  onExtractEntry={(entry) =>
-                    runExtract({ mode: "to_folder" }, true, archivePassword, [entry.path])
-                  }
-                  onEnterPassword={() => {
-                    setPendingPasswordTarget({ path: listing.archivePath, action: "open" });
-                    setPasswordPromptErr(null);
-                    setPasswordPromptOpen(true);
-                  }}
-                />
+                <Suspense fallback={null}>
+                  <PreviewPane
+                    entry={previewEntry}
+                    preview={previewContent}
+                    loading={previewLoading}
+                    error={previewError}
+                    onClose={() => setPreviewOpen(false)}
+                    onExtractEntry={(entry) =>
+                      runExtract({ mode: "to_folder" }, true, archivePassword, [entry.path])
+                    }
+                    onEnterPassword={() => {
+                      setPendingPasswordTarget({ path: listing.archivePath, action: "open" });
+                      setPasswordPromptErr(null);
+                      setPasswordPromptOpen(true);
+                    }}
+                  />
+                </Suspense>
               ) : null}
             </div>
 
@@ -1274,7 +1298,9 @@ export function App() {
             archivePath={listing.archivePath}
             selectedCount={selectedPaths.size}
             onOpenChange={setExtractOpen}
-            onConfirm={(target, overwrite, pw) => runExtract(target, overwrite, pw ?? archivePassword)}
+            onConfirm={(policyTarget, overwritePolicy, pw) =>
+              runExtract(policyTarget, overwritePolicy, pw ?? archivePassword)
+            }
           />
         ) : null}
 
@@ -1339,7 +1365,11 @@ export function App() {
             setInstallingUpdate(true);
             setUpdateError(null);
             try {
-              await installUpdate(updateInfo.installerUrl, updateInfo.installerName);
+              await installUpdate(
+                updateInfo.installerUrl,
+                updateInfo.installerName,
+                updateInfo.sha256Url,
+              );
             } catch (err) {
               setUpdateError(String((err as { message?: string })?.message ?? err));
               setInstallingUpdate(false);
