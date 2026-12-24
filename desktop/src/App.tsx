@@ -52,6 +52,7 @@ import {
 } from "@/lib/tauri";
 import { basename, dirname, formatBytes, stripArchiveExtension } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { getStoredSoundEnabled, playCompletionSound, storeSoundEnabled } from "@/lib/sound";
 import type {
   ArchiveEntry,
   ArchiveListing,
@@ -92,6 +93,8 @@ export function App() {
     if (saved === "compact" || saved === "comfortable" || saved === "standard") return saved;
     return "standard";
   });
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getStoredSoundEnabled());
+  const soundEnabledRef = useRef(soundEnabled);
 
   const [sidebarVisible, setSidebarVisible] = useState<boolean>(() => {
     try {
@@ -195,6 +198,11 @@ export function App() {
     document.documentElement.setAttribute("data-density", density);
     localStorage.setItem(DENSITY_STORAGE_KEY, density);
   }, [density]);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+    storeSoundEnabled(soundEnabled);
+  }, [soundEnabled]);
 
   useEffect(() => {
     try {
@@ -313,6 +321,10 @@ export function App() {
         setJobInBackground(false);
         setJobProgress(null);
         setLastOutcome(payload);
+        if (soundEnabledRef.current) {
+          if (payload.ok) playCompletionSound("success");
+          else if (!payload.cancelled) playCompletionSound("error");
+        }
         if (payload.ok && payload.summary && pendingActionRef.current === "open_created") {
           pendingActionRef.current = null;
           listingCacheRef.current.delete(payload.summary.outputPath);
@@ -1338,6 +1350,8 @@ export function App() {
           onThemeChange={setTheme}
           density={density}
           onDensityChange={setDensity}
+          soundEnabled={soundEnabled}
+          onSoundEnabledChange={setSoundEnabled}
           contextMenuStatus={contextMenuStatus}
           onToggleContextMenu={async (enable) => {
             const next = await setContextMenuEnabled(enable);

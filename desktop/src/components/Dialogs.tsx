@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertCircle, FolderPlus, Lock, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, FolderPlus, Lock, Plus, Trash2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/primitives";
 import { pickFilesOrFolders, pickFolderDestination, pickSaveArchivePath } from "@/lib/tauri";
 import { basename, dirname, formatBytes } from "@/lib/format";
+import { playCompletionSound } from "@/lib/sound";
 import { type Locale, useI18n } from "@/lib/i18n";
 import type {
   ArchiveFormat,
@@ -547,6 +548,8 @@ interface SettingsDialogProps {
   onThemeChange: (theme: ThemeMode) => void;
   density: DensityMode;
   onDensityChange: (density: DensityMode) => void;
+  soundEnabled: boolean;
+  onSoundEnabledChange: (enabled: boolean) => void;
   contextMenuStatus: ContextMenuStatus;
   onToggleContextMenu: (enable: boolean) => Promise<void>;
   appVersion: string;
@@ -565,6 +568,8 @@ export function SettingsDialog({
   onThemeChange,
   density,
   onDensityChange,
+  soundEnabled,
+  onSoundEnabledChange,
   contextMenuStatus,
   onToggleContextMenu,
   appVersion,
@@ -649,6 +654,33 @@ export function SettingsDialog({
                 </SelectGroup>
               </SelectContent>
             </Select>
+          </Field>
+
+          <Separator className="my-1" />
+
+          <Field orientation="horizontal">
+            <div className="flex flex-col pr-4">
+              <FieldLabel className="flex items-center gap-1.5">
+                <Volume2 className="size-3.5 text-[var(--rr-text-muted)]" />
+                {t.soundTitle}
+              </FieldLabel>
+              <FieldDescription>{t.soundDesc}</FieldDescription>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => playCompletionSound("success")}
+              >
+                {t.testSound}
+              </Button>
+              <Switch
+                checked={soundEnabled}
+                onCheckedChange={onSoundEnabledChange}
+                aria-label={t.enableSoundAria}
+              />
+            </div>
           </Field>
 
           <Separator className="my-1" />

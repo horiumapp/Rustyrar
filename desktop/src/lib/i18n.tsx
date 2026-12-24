@@ -228,6 +228,10 @@ const en = {
   contextMenuDesc:
     'Adds "Compress with RustyRAR" and "Extract Here" to right-click menus under current user (HKCU, reversible, no admin required).',
   enableContextMenuAria: "Enable Windows Explorer context menu",
+  soundTitle: "Completion sound",
+  soundDesc: "Play a gentle chime when compressing, extracting, or testing finishes.",
+  enableSoundAria: "Enable completion sound",
+  testSound: "Test",
   updatesTitle: "Updates",
   checkingUpdates: "Checking GitHub Releases for updates…",
   newVersionAvailable: (latest: string, current: string) =>
@@ -532,6 +536,10 @@ const ptBR: Translations = {
   contextMenuDesc:
     'Adiciona "Compactar com RustyRAR" e "Extrair Aqui" ao menu de clique direito do usuário atual (HKCU, reversível, sem exigir administrador).',
   enableContextMenuAria: "Ativar menu de contexto do Windows Explorer",
+  soundTitle: "Som ao concluir operação",
+  soundDesc: "Toca um aviso sonoro suave ao finalizar compactação, extração ou teste.",
+  enableSoundAria: "Ativar som ao concluir operação",
+  testSound: "Testar",
   updatesTitle: "Atualizações",
   checkingUpdates: "Verificando atualizações no GitHub Releases…",
   newVersionAvailable: (latest: string, current: string) =>
