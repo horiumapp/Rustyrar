@@ -51,8 +51,16 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
     let ps_script = format!(
         "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); \
          $ProgressPreference='SilentlyContinue'; \
-         $r=Invoke-WebRequest -Uri '{REPO_API_LATEST}' -Headers @{{'User-Agent'='RustyRAR';'Accept'='application/vnd.github+json'}} -UseBasicParsing -TimeoutSec 12; \
-         [Console]::Out.Write($r.Content)"
+         try {{ \
+           $r=Invoke-WebRequest -Uri '{REPO_API_LATEST}' -Headers @{{'User-Agent'='RustyRAR';'Accept'='application/vnd.github+json'}} -UseBasicParsing -TimeoutSec 12; \
+           [Console]::Out.Write($r.Content) \
+         }} catch {{ \
+           $resp=$_.Exception.Response; \
+           if ($resp -and [int]$resp.StatusCode -eq 404) {{ \
+             [Console]::Out.Write('{{\"not_found\":true}}'); exit 0 \
+           }}; \
+           [Console]::Error.Write($_.Exception.Message); exit 1 \
+         }}"
     );
 
     let out = Command::new("powershell.exe")
@@ -68,8 +76,26 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
 
     let raw = String::from_utf8_lossy(&out.stdout);
     let trimmed = raw.trim().trim_start_matches('\u{feff}');
+    if trimmed.is_empty() {
+        return Err("empty response from GitHub Releases API".to_owned());
+    }
     let json: serde_json::Value =
         serde_json::from_str(trimmed).map_err(|e| format!("invalid release metadata: {e}"))?;
+
+    let current = current_version().to_owned();
+    if json.get("not_found").and_then(|v| v.as_bool()) == Some(true) {
+        return Ok(UpdateInfo {
+            current_version: current.clone(),
+            latest_version: current,
+            update_available: false,
+            release_url: "https://github.com/horiumapp/Rustyrar/releases".to_owned(),
+            notes: String::new(),
+            installer_url: None,
+            installer_name: None,
+            installer_size: None,
+            sha256_url: None,
+        });
+    }
 
     let tag = json["tag_name"]
         .as_str()
