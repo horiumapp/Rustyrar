@@ -36,6 +36,8 @@ SetCompressor /SOLID lzma
 
 !define MUI_ICON "..\desktop\src-tauri\icons\icon.ico"
 !define MUI_UNICON "..\desktop\src-tauri\icons\icon.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "installer-banner.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "installer-banner.bmp"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Iniciar o ${APP_NAME}"

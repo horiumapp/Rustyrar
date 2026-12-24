@@ -67,8 +67,8 @@ foreach ($k in $legacyKeys) {
     $hkcu.DeleteSubKeyTree($k, $false)
 }
 
-Set-ShellCommand "Software\Classes\*\shell\RustyRAR.Compress" "Compress with RustyRAR" "`"$ExecutablePath`" create `"%1.zip`" `"%1`""
-Set-ShellCommand "Software\Classes\Directory\shell\RustyRAR.Compress" "Compress with RustyRAR" "`"$ExecutablePath`" create `"%1.zip`" `"%1`""
+Set-ShellCommand "Software\Classes\*\shell\RustyRAR.Compress" "Compactar com RustyRAR" "`"$ExecutablePath`" create `"%1.zip`" `"%1`""
+Set-ShellCommand "Software\Classes\Directory\shell\RustyRAR.Compress" "Compactar com RustyRAR" "`"$ExecutablePath`" create `"%1.zip`" `"%1`""
 
 # Register in Windows native "Open with..." dialog for archive extensions
 $appKey = $hkcu.CreateSubKey("Software\Classes\Applications\rustyrar-desktop.exe", $true)
@@ -92,9 +92,9 @@ foreach ($ext in $extensions) {
     $menu.SetValue("SubCommands", "")
     $menu.Dispose()
 
-    Set-SubMenuItem "$menuKey\shell\open" "Open with RustyRAR" "`"$ExecutablePath`" `"%1`""
-    Set-SubMenuItem "$menuKey\shell\extract_here" "Extract Here" "`"$ExecutablePath`" extract --here `"%1`""
-    Set-SubMenuItem "$menuKey\shell\extract_folder" "Extract to Folder" "`"$ExecutablePath`" extract --to-folder `"%1`""
+    Set-SubMenuItem "$menuKey\shell\open" "Abrir com RustyRAR" "`"$ExecutablePath`" `"%1`""
+    Set-SubMenuItem "$menuKey\shell\extract_here" "Extrair Aqui" "`"$ExecutablePath`" extract --here `"%1`""
+    Set-SubMenuItem "$menuKey\shell\extract_folder" "Extrair para Pasta" "`"$ExecutablePath`" extract --to-folder `"%1`""
 }
 $supKey.Dispose()
 
